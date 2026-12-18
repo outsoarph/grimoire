@@ -1,0 +1,376 @@
+{
+  "schemaVersion": 1,
+  "changeId": "chg-0bc4519c-198d-4cc9-b12d-fc49db98dbe5",
+  "revision": 1,
+  "tasks": [
+    {
+      "id": "T001",
+      "title": "Technology and provenance spike",
+      "objective": "Prove the candidate runtime/CLI/distribution choices in a small disposable prototype; record decision.",
+      "requirementIds": [
+        "REQ-PORT-001",
+        "REQ-CLI-001"
+      ],
+      "dependsOn": [],
+      "writePaths": [
+        "docs/decisions/**",
+        "fixtures/spike/**"
+      ],
+      "risk": "low",
+      "checks": [
+        "doc-review"
+      ],
+      "acceptance": [
+        {
+          "criterionId": "T001-AC-01",
+          "description": "ADR and license review rationale recorded.",
+          "evidenceType": "manual"
+        },
+        {
+          "criterionId": "T001-AC-02",
+          "description": "A grim-prefixed prototype launches and reports its environment without claiming production compatibility.",
+          "evidenceType": "manual"
+        }
+      ]
+    },
+    {
+      "id": "T002",
+      "title": "Scaffold and diagnose a project",
+      "objective": "Deliver local grim-init, grim-status and grim-doctor vertical slice with safe default config and validation.",
+      "requirementIds": [
+        "REQ-CORE-001",
+        "REQ-CORE-002",
+        "REQ-CORE-008",
+        "REQ-CLI-001",
+        "REQ-CLI-002",
+        "REQ-SEC-001"
+      ],
+      "dependsOn": [
+        "T001"
+      ],
+      "writePaths": [
+        "packages/cli/**",
+        "packages/core/**",
+        "templates/**",
+        "tests/scaffold/**",
+        "schemas/**"
+      ],
+      "risk": "medium",
+      "checks": [
+        "unit",
+        "contract"
+      ],
+      "acceptance": [
+        {
+          "criterionId": "T002-AC-01",
+          "description": "Repeat init preserves content and dry-run writes nothing.",
+          "evidenceType": "automated"
+        },
+        {
+          "criterionId": "T002-AC-02",
+          "description": "Invalid root/path/schema are rejected; JSON output and exit codes conform.",
+          "evidenceType": "automated"
+        }
+      ]
+    },
+    {
+      "id": "T003",
+      "title": "Validate a complete draft change",
+      "objective": "Implement change load, delta grammar, requirement inventory, structured graph, generated view and deterministic digest.",
+      "requirementIds": [
+        "REQ-CORE-003",
+        "REQ-CORE-004",
+        "REQ-CORE-005",
+        "REQ-CORE-006"
+      ],
+      "dependsOn": [
+        "T002"
+      ],
+      "writePaths": [
+        "packages/core/**",
+        "packages/cli/**",
+        "schemas/**",
+        "tests/artifacts/**"
+      ],
+      "risk": "medium",
+      "checks": [
+        "unit",
+        "contract"
+      ],
+      "acceptance": [
+        {
+          "criterionId": "T003-AC-01",
+          "description": "Valid fixture has deterministic digest and topological task order.",
+          "evidenceType": "automated"
+        },
+        {
+          "criterionId": "T003-AC-02",
+          "description": "Malformed delta, duplicate IDs, cycles, unknown refs and overlapping unordered write scopes fail.",
+          "evidenceType": "automated"
+        }
+      ]
+    },
+    {
+      "id": "T004",
+      "title": "Install and exercise draft workflow skills",
+      "objective": "Deliver composable grim-prefixed skill templates and installation/update manifest.",
+      "requirementIds": [
+        "REQ-CLI-003",
+        "REQ-KNOW-002",
+        "REQ-KNOW-003",
+        "REQ-CORE-003"
+      ],
+      "dependsOn": [
+        "T003"
+      ],
+      "writePaths": [
+        "skills/**",
+        "templates/**",
+        "packages/cli/**",
+        "packages/core/**",
+        "tests/skills/**"
+      ],
+      "risk": "medium",
+      "checks": [
+        "unit",
+        "contract"
+      ],
+      "acceptance": [
+        {
+          "criterionId": "T004-AC-01",
+          "description": "Skill install detects collisions and preserves unrelated files.",
+          "evidenceType": "automated"
+        },
+        {
+          "criterionId": "T004-AC-02",
+          "description": "Greenfield and brownfield sample draft follows documented contracts and labels evidence gaps.",
+          "evidenceType": "automated"
+        }
+      ]
+    },
+    {
+      "id": "T005",
+      "title": "Gate a mission with approved scope",
+      "objective": "Bind local approval to validated digest, commit, required check policy, human decision and risk.",
+      "requirementIds": [
+        "REQ-GOV-001",
+        "REQ-GOV-002",
+        "REQ-GOV-004",
+        "REQ-CORE-006",
+        "REQ-SEC-001"
+      ],
+      "dependsOn": [
+        "T004"
+      ],
+      "writePaths": [
+        "packages/core/**",
+        "packages/cli/**",
+        "tests/policy/**"
+      ],
+      "risk": "high",
+      "checks": [
+        "unit",
+        "contract"
+      ],
+      "acceptance": [
+        {
+          "criterionId": "T005-AC-01",
+          "description": "Missing approval, stale bytes or critical risk blocks execution.",
+          "evidenceType": "automated"
+        },
+        {
+          "criterionId": "T005-AC-02",
+          "description": "Untrusted records cannot grant authority; local review limitations are documented.",
+          "evidenceType": "automated"
+        }
+      ]
+    },
+    {
+      "id": "T006",
+      "title": "Start bounded isolated local execution",
+      "objective": "Create a mission manifest and local worktree; use fake runtime, then adapter feasibility.",
+      "requirementIds": [
+        "REQ-EXEC-001",
+        "REQ-EXEC-002",
+        "REQ-EXEC-003",
+        "REQ-PORT-001",
+        "REQ-SEC-001"
+      ],
+      "dependsOn": [
+        "T005"
+      ],
+      "writePaths": [
+        "packages/git/**",
+        "packages/runtime-codex/**",
+        "packages/cli/**",
+        "packages/core/**",
+        "tests/runtime/**"
+      ],
+      "risk": "high",
+      "checks": [
+        "unit",
+        "contract"
+      ],
+      "acceptance": [
+        {
+          "criterionId": "T006-AC-01",
+          "description": "Approved base remains unchanged; task writes isolated to worktree.",
+          "evidenceType": "automated"
+        },
+        {
+          "criterionId": "T006-AC-02",
+          "description": "Timeout, unconfigured runtime, unsafe path and blocked approval are handled explicitly.",
+          "evidenceType": "automated"
+        }
+      ]
+    },
+    {
+      "id": "T007",
+      "title": "Generate independent verification evidence",
+      "objective": "Execute reviewed check registry and scope diff; map acceptance and separate human review.",
+      "requirementIds": [
+        "REQ-QA-001",
+        "REQ-QA-002",
+        "REQ-QA-003"
+      ],
+      "dependsOn": [
+        "T006"
+      ],
+      "writePaths": [
+        "packages/core/**",
+        "packages/cli/**",
+        "tests/verification/**"
+      ],
+      "risk": "high",
+      "checks": [
+        "unit",
+        "contract"
+      ],
+      "acceptance": [
+        {
+          "criterionId": "T007-AC-01",
+          "description": "Required failed/not-run checks block ready state.",
+          "evidenceType": "automated"
+        },
+        {
+          "criterionId": "T007-AC-02",
+          "description": "Receipt binds exact reviewed ref; outside-scope changes and missing evidence are rejected.",
+          "evidenceType": "automated"
+        }
+      ]
+    },
+    {
+      "id": "T008",
+      "title": "Reconcile a verified change into spec archive",
+      "objective": "Compute and apply archive plan only for accepted scope with baseline conflict checks.",
+      "requirementIds": [
+        "REQ-CORE-007",
+        "REQ-KNOW-001"
+      ],
+      "dependsOn": [
+        "T007"
+      ],
+      "writePaths": [
+        "packages/core/**",
+        "packages/cli/**",
+        "tests/archive/**"
+      ],
+      "risk": "high",
+      "checks": [
+        "unit",
+        "contract"
+      ],
+      "acceptance": [
+        {
+          "criterionId": "T008-AC-01",
+          "description": "Dry-run archive is nonmutating and conflict causes no partial updates.",
+          "evidenceType": "automated"
+        },
+        {
+          "criterionId": "T008-AC-02",
+          "description": "Accepted delta updates correct capability and preserves unrelated requirements/history.",
+          "evidenceType": "automated"
+        }
+      ]
+    },
+    {
+      "id": "T009",
+      "title": "Verify end-to-end local golden workflow",
+      "objective": "Run synthetic greenfield/brownfield, invalid, stale and safe failure flows in CI.",
+      "requirementIds": [
+        "REQ-CORE-001",
+        "REQ-CORE-003",
+        "REQ-GOV-001",
+        "REQ-EXEC-001",
+        "REQ-QA-001",
+        "REQ-KNOW-001",
+        "REQ-CLI-001",
+        "REQ-CLI-002",
+        "REQ-PORT-001"
+      ],
+      "dependsOn": [
+        "T008"
+      ],
+      "writePaths": [
+        "fixtures/**",
+        "tests/e2e/**",
+        ".github/workflows/**"
+      ],
+      "risk": "medium",
+      "checks": [
+        "golden",
+        "contract"
+      ],
+      "acceptance": [
+        {
+          "criterionId": "T009-AC-01",
+          "description": "Golden workflow completes from draft to reviewed archive; negative policy tests pass.",
+          "evidenceType": "automated"
+        },
+        {
+          "criterionId": "T009-AC-02",
+          "description": "Package public commands and skill IDs match grim-*; no live integration assumed.",
+          "evidenceType": "automated"
+        }
+      ]
+    },
+    {
+      "id": "T010",
+      "title": "Review release readiness and runtime compatibility",
+      "objective": "Confirm chosen stack and actual Codex adapter through authorized disposable smoke, document limits and prepare release candidate.",
+      "requirementIds": [
+        "REQ-EXEC-003",
+        "REQ-CLI-001",
+        "REQ-CLI-003",
+        "REQ-PORT-001"
+      ],
+      "dependsOn": [
+        "T009"
+      ],
+      "writePaths": [
+        "docs/**",
+        "README.md",
+        "package.json",
+        "packages/cli/**"
+      ],
+      "risk": "medium",
+      "checks": [
+        "doc-review",
+        "golden",
+        "runtime-smoke"
+      ],
+      "acceptance": [
+        {
+          "criterionId": "T010-AC-01",
+          "description": "Owner-reviewed release notes distinguish mock and real runtime results.",
+          "evidenceType": "manual"
+        },
+        {
+          "criterionId": "T010-AC-02",
+          "description": "If actual Codex smoke is blocked, report blocker and do not claim compatibility.",
+          "evidenceType": "manual"
+        }
+      ]
+    }
+  ]
+}

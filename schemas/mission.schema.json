@@ -1,0 +1,141 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.example.invalid/grimoire/v1/mission.schema.json",
+  "title": "Grimoire mission contract (draft v1)",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "type": "integer",
+      "const": 1
+    },
+    "runId": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^run-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "repoId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "changeId": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^chg-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "taskId": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^T[0-9]{3,}$"
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "approvalDigest": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "baseCommit": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$"
+    },
+    "runtime": {
+      "type": "string",
+      "minLength": 1
+    },
+    "contextRefs": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "writePaths": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "minItems": 0,
+      "uniqueItems": true
+    },
+    "checks": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "pattern": "^[a-z][a-z0-9-]*$"
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "deadline": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "maxAttempts": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "budget": {
+      "type": "object",
+      "properties": {
+        "wallSeconds": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "maxReportedTokens": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "wallSeconds"
+      ],
+      "additionalProperties": false
+    },
+    "networkPolicy": {
+      "type": "string",
+      "enum": [
+        "deny-by-default",
+        "explicit-allowlist"
+      ]
+    },
+    "remoteEffects": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "draft-pr-if-authorized",
+          "issue-update-if-authorized"
+        ]
+      },
+      "minItems": 0,
+      "uniqueItems": true
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "runId",
+    "repoId",
+    "changeId",
+    "taskId",
+    "revision",
+    "approvalDigest",
+    "baseCommit",
+    "runtime",
+    "contextRefs",
+    "writePaths",
+    "checks",
+    "deadline",
+    "maxAttempts",
+    "budget",
+    "networkPolicy",
+    "remoteEffects"
+  ],
+  "additionalProperties": false
+}

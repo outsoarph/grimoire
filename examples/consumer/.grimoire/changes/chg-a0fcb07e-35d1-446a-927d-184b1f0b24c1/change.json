@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "changeId": "chg-a0fcb07e-35d1-446a-927d-184b1f0b24c1",
+  "revision": 1,
+  "slug": "idempotent-intake",
+  "title": "Prevent duplicate incoming support tickets",
+  "mode": "brownfield",
+  "kind": "feature",
+  "risk": "high",
+  "baseCommit": "0123456789abcdef0123456789abcdef01234567",
+  "createdAt": "2026-12-19T00:00:00Z",
+  "source": {"provider": "local", "reference": "illustrative-request"},
+  "touchedCapabilities": ["support/intake"]
+}

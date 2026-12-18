@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "projectSlug": "support-example",
+  "mode": "brownfield",
+  "runtime": "codex",
+  "workProvider": "local",
+  "policyPreset": "default-reviewed",
+  "checks": [
+    {"id": "unit", "argv": ["python3", "-m", "unittest", "discover"], "required": true, "timeoutSeconds": 60}
+  ]
+}

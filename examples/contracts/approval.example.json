@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "changeId": "chg-a0fcb07e-35d1-446a-927d-184b1f0b24c1",
+  "revision": 1,
+  "digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+  "baseCommit": "0123456789abcdef0123456789abcdef01234567",
+  "approvedCommit": "0123456789abcdef0123456789abcdef01234567",
+  "policyDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+  "gate": "spec",
+  "reviewer": "illustrative-reviewer",
+  "authority": "local-review",
+  "decision": "rejected",
+  "timestamp": "2026-12-19T00:00:00Z",
+  "reviewRef": "EXAMPLE-ONLY"
+}

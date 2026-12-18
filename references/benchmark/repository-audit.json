@@ -1,0 +1,113 @@
+{
+  "retrieved_on": "2026-12-19",
+  "scope": "static repo metadata, tree inventory and selected workflow files; no framework executed",
+  "repositories": [
+    {
+      "repository": "Fission-AI/OpenSpec",
+      "default_branch": "main",
+      "commit": "3a369962f6b0345c59a553a38c7d1fe4ffe85aa0",
+      "stars": 77374,
+      "forks": 5303,
+      "tracked_file_blobs": 1482,
+      "skill_md_blobs": 32,
+      "tree_truncated": false,
+      "evidence": [
+        "https://github.com/Fission-AI/OpenSpec/blob/3a369962f6b0345c59a553a38c7d1fe4ffe85aa0/schemas/spec-driven/schema.yaml",
+        "https://github.com/Fission-AI/OpenSpec/blob/3a369962f6b0345c59a553a38c7d1fe4ffe85aa0/skills/openspec-verify-change/SKILL.md",
+        "https://github.com/Fission-AI/OpenSpec/blob/3a369962f6b0345c59a553a38c7d1fe4ffe85aa0/skills/openspec-archive-change/SKILL.md"
+      ]
+    },
+    {
+      "repository": "github/spec-kit",
+      "default_branch": "main",
+      "commit": "ef49c03881f773da55019f50bc41156a6334ec43",
+      "stars": 156171,
+      "forks": 14005,
+      "tracked_file_blobs": 1100,
+      "skill_md_blobs": 2,
+      "tree_truncated": false,
+      "evidence": [
+        "https://github.com/github/spec-kit/blob/ef49c03881f773da55019f50bc41156a6334ec43/templates/commands/converge.md",
+        "https://github.com/github/spec-kit/blob/ef49c03881f773da55019f50bc41156a6334ec43/docs/integrations/codex.md",
+        "https://github.com/github/spec-kit/blob/ef49c03881f773da55019f50bc41156a6334ec43/templates/tasks-template.md",
+        "https://github.com/github/spec-kit/blob/ef49c03881f773da55019f50bc41156a6334ec43/templates/constitution-template.md"
+      ]
+    },
+    {
+      "repository": "obra/superpowers",
+      "default_branch": "main",
+      "commit": "522986dabe61efd8bee711a6ffe30df679cf6195",
+      "stars": 340284,
+      "forks": 30292,
+      "tracked_file_blobs": 239,
+      "skill_md_blobs": 15,
+      "tree_truncated": false,
+      "evidence": [
+        "https://github.com/obra/superpowers/blob/522986dabe61efd8bee711a6ffe30df679cf6195/skills/test-driven-development/SKILL.md",
+        "https://github.com/obra/superpowers/blob/522986dabe61efd8bee711a6ffe30df679cf6195/skills/subagent-driven-development/SKILL.md",
+        "https://github.com/obra/superpowers/blob/522986dabe61efd8bee711a6ffe30df679cf6195/skills/verification-before-completion/SKILL.md"
+      ]
+    },
+    {
+      "repository": "open-gsd/gsd-core",
+      "default_branch": "next",
+      "commit": "db7e1eeb4cd2fbd128792761b96345d8ed91af92",
+      "stars": 12394,
+      "forks": 905,
+      "tracked_file_blobs": 4775,
+      "skill_md_blobs": 146,
+      "tree_truncated": false,
+      "evidence": [
+        "https://github.com/open-gsd/gsd-core/blob/db7e1eeb4cd2fbd128792761b96345d8ed91af92/README.md",
+        "https://github.com/open-gsd/gsd-core/blob/db7e1eeb4cd2fbd128792761b96345d8ed91af92/skills/gsd-autonomous/SKILL.md",
+        "https://github.com/open-gsd/gsd-core/blob/db7e1eeb4cd2fbd128792761b96345d8ed91af92/docs/how-to/verify-and-ship.md",
+        "https://github.com/open-gsd/gsd-core/blob/db7e1eeb4cd2fbd128792761b96345d8ed91af92/docs/explanation/context-engineering.md"
+      ]
+    },
+    {
+      "repository": "bmad-code-org/BMAD-METHOD",
+      "default_branch": "main",
+      "commit": "466d3822ba28eeff215d08a52500b2aa4df06cf3",
+      "stars": 56985,
+      "forks": 6286,
+      "tracked_file_blobs": 1104,
+      "skill_md_blobs": 57,
+      "tree_truncated": false,
+      "evidence": [
+        "https://github.com/bmad-code-org/BMAD-METHOD/blob/466d3822ba28eeff215d08a52500b2aa4df06cf3/skills/method/bmad-build/SKILL.md",
+        "https://github.com/bmad-code-org/BMAD-METHOD/blob/466d3822ba28eeff215d08a52500b2aa4df06cf3/skills/method/bmad-build-auto/SKILL.md",
+        "https://github.com/bmad-code-org/BMAD-METHOD/blob/466d3822ba28eeff215d08a52500b2aa4df06cf3/skills/method/bmad-agent-po/assets/ticket-template.md"
+      ]
+    },
+    {
+      "repository": "mattpocock/skills",
+      "default_branch": "main",
+      "commit": "349eb107553f051004ac8fb48323ba4e0e804193",
+      "stars": 351809,
+      "forks": 29829,
+      "tracked_file_blobs": 239,
+      "skill_md_blobs": 39,
+      "tree_truncated": false,
+      "evidence": [
+        "https://github.com/mattpocock/skills/blob/349eb107553f051004ac8fb48323ba4e0e804193/skills/engineering/to-tickets/SKILL.md",
+        "https://github.com/mattpocock/skills/blob/349eb107553f051004ac8fb48323ba4e0e804193/skills/engineering/implement-spec/SKILL.md",
+        "https://github.com/mattpocock/skills/blob/349eb107553f051004ac8fb48323ba4e0e804193/skills/engineering/setup-matt-pocock-skills/issue-tracker-github.md"
+      ]
+    },
+    {
+      "repository": "buildermethods/agent-os",
+      "default_branch": "main",
+      "commit": "e892e61d322759165e7d9173e92c1010406c9f4d",
+      "stars": 5703,
+      "forks": 833,
+      "tracked_file_blobs": 22,
+      "skill_md_blobs": 0,
+      "tree_truncated": false,
+      "evidence": [
+        "https://github.com/buildermethods/agent-os/blob/e892e61d322759165e7d9173e92c1010406c9f4d/commands/agent-os/discover-standards.md",
+        "https://github.com/buildermethods/agent-os/blob/e892e61d322759165e7d9173e92c1010406c9f4d/commands/agent-os/shape-spec.md",
+        "https://github.com/buildermethods/agent-os/blob/e892e61d322759165e7d9173e92c1010406c9f4d/commands/agent-os/inject-standards.md"
+      ]
+    }
+  ]
+}

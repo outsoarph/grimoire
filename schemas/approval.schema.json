@@ -1,0 +1,106 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.example.invalid/grimoire/v1/approval.schema.json",
+  "title": "Grimoire approval contract (draft v1)",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "type": "integer",
+      "const": 1
+    },
+    "changeId": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^chg-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "revision": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "digest": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "baseCommit": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$"
+    },
+    "approvedCommit": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$"
+    },
+    "policyDigest": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "gate": {
+      "type": "string",
+      "enum": [
+        "spec",
+        "acceptance"
+      ]
+    },
+    "reviewer": {
+      "type": "string",
+      "minLength": 1
+    },
+    "authority": {
+      "type": "string",
+      "enum": [
+        "local-review",
+        "protected-provider-review"
+      ]
+    },
+    "decision": {
+      "type": "string",
+      "enum": [
+        "approved",
+        "rejected"
+      ]
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "reviewRef": {
+      "type": "string",
+      "minLength": 1
+    },
+    "evaluatedRef": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$"
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "changeId",
+    "revision",
+    "digest",
+    "baseCommit",
+    "approvedCommit",
+    "policyDigest",
+    "gate",
+    "reviewer",
+    "authority",
+    "decision",
+    "timestamp"
+  ],
+  "additionalProperties": false,
+  "if": {
+    "properties": {
+      "gate": {
+        "const": "acceptance"
+      }
+    }
+  },
+  "then": {
+    "required": [
+      "evaluatedRef"
+    ]
+  }
+}

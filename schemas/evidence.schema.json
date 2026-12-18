@@ -1,0 +1,197 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.example.invalid/grimoire/v1/evidence.schema.json",
+  "title": "Grimoire evidence contract (draft v1)",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "type": "integer",
+      "const": 1
+    },
+    "runId": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^run-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "changeId": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^chg-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+    },
+    "taskId": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^T[0-9]{3,}$"
+    },
+    "artifactDigest": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "baseCommit": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$"
+    },
+    "evaluatedRef": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$"
+    },
+    "diffDigest": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^sha256:[0-9a-f]{64}$"
+    },
+    "actor": {
+      "type": "string",
+      "minLength": 1
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "checks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "checkId": {
+            "type": "string",
+            "minLength": 1,
+            "pattern": "^[a-z][a-z0-9-]*$"
+          },
+          "result": {
+            "type": "string",
+            "enum": [
+              "pass",
+              "fail",
+              "not-run"
+            ]
+          },
+          "exitCode": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "durationMs": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "redactedLogRef": {
+            "type": "string",
+            "minLength": 1
+          },
+          "requirementIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "pattern": "^REQ-[A-Z0-9]+-[0-9]{3,}$"
+            },
+            "minItems": 0,
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "checkId",
+          "result",
+          "exitCode",
+          "durationMs",
+          "requirementIds"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 0,
+      "uniqueItems": false
+    },
+    "changedPaths": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "minItems": 0,
+      "uniqueItems": true
+    },
+    "limitations": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "minItems": 0,
+      "uniqueItems": false
+    },
+    "unresolvedRisks": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "minItems": 0,
+      "uniqueItems": false
+    },
+    "criterionEvidence": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "criterionId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "verified",
+              "failed",
+              "pending-human",
+              "not-run"
+            ]
+          },
+          "evidenceRef": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "criterionId",
+          "status"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 0,
+      "uniqueItems": false
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "runId",
+    "changeId",
+    "taskId",
+    "artifactDigest",
+    "baseCommit",
+    "actor",
+    "timestamp",
+    "checks",
+    "changedPaths",
+    "limitations",
+    "unresolvedRisks",
+    "criterionEvidence"
+  ],
+  "additionalProperties": false,
+  "anyOf": [
+    {
+      "required": [
+        "evaluatedRef"
+      ]
+    },
+    {
+      "required": [
+        "diffDigest"
+      ]
+    }
+  ]
+}

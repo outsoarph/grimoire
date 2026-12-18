@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "changeId": "chg-a0fcb07e-35d1-446a-927d-184b1f0b24c1",
+  "revision": 1,
+  "tasks": [
+    {
+      "id": "T001",
+      "title": "Deliver validated tenant-safe idempotent intake",
+      "objective": "Implement normalized and idempotent support ingress, with regression tests.",
+      "requirementIds": [
+        "REQ-INTAKE-001",
+        "REQ-INTAKE-002"
+      ],
+      "dependsOn": [],
+      "writePaths": [
+        "tickets.py",
+        "test_tickets.py"
+      ],
+      "risk": "high",
+      "checks": [
+        "unit"
+      ],
+      "acceptance": [
+        {
+          "criterionId": "S-001",
+          "description": "Retry returns original ID/subject without duplicate.",
+          "evidenceType": "automated"
+        },
+        {
+          "criterionId": "S-002",
+          "description": "Tenants and channels remain independent.",
+          "evidenceType": "automated"
+        },
+        {
+          "criterionId": "S-003",
+          "description": "Normalize valid channel and event ID.",
+          "evidenceType": "automated"
+        },
+        {
+          "criterionId": "S-004",
+          "description": "Reject invalid inputs without state mutation.",
+          "evidenceType": "automated"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "runId": "run-1165023c-a61b-4a71-94e2-b735f66d2e2a",
+  "changeId": "chg-a0fcb07e-35d1-446a-927d-184b1f0b24c1",
+  "taskId": "T001",
+  "artifactDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+  "baseCommit": "0123456789abcdef0123456789abcdef01234567",
+  "evaluatedRef": "0123456789abcdef0123456789abcdef01234567",
+  "actor": "example-only",
+  "timestamp": "2026-12-19T00:00:00Z",
+  "checks": [
+    {
+      "checkId": "unit",
+      "result": "not-run",
+      "exitCode": null,
+      "durationMs": 0,
+      "requirementIds": [
+        "REQ-INTAKE-001",
+        "REQ-INTAKE-002"
+      ]
+    }
+  ],
+  "changedPaths": [],
+  "limitations": [
+    "Fictional example; no code was evaluated"
+  ],
+  "unresolvedRisks": [
+    "High-risk change requires human technical review"
+  ],
+  "criterionEvidence": [
+    {
+      "criterionId": "S-001",
+      "status": "not-run"
+    },
+    {
+      "criterionId": "S-002",
+      "status": "not-run"
+    }
+  ]
+}

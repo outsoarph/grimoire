@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "runId": "run-1165023c-a61b-4a71-94e2-b735f66d2e2a",
+  "repoId": "example-only",
+  "changeId": "chg-a0fcb07e-35d1-446a-927d-184b1f0b24c1",
+  "taskId": "T001",
+  "revision": 1,
+  "approvalDigest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+  "baseCommit": "0123456789abcdef0123456789abcdef01234567",
+  "runtime": "codex",
+  "contextRefs": [
+    "proposal.md",
+    "specs/support/intake/delta.md",
+    "tasks.json"
+  ],
+  "writePaths": [
+    "tickets.py",
+    "test_tickets.py"
+  ],
+  "checks": [
+    "unit"
+  ],
+  "deadline": "2026-12-19T12:00:00Z",
+  "maxAttempts": 2,
+  "budget": {
+    "wallSeconds": 1800,
+    "maxReportedTokens": 80000
+  },
+  "networkPolicy": "deny-by-default",
+  "remoteEffects": []
+}
