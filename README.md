@@ -20,18 +20,19 @@ Grimoire is being built in public by [Outsoar PH](https://github.com/outsoarph).
 | Document | Purpose |
 |---|---|
 | [Product charter](docs/01-product-charter.md) | Vision, users, release scope and non-goals |
-| [Constitution](CONSTITUTION.md) | Proposed engineering laws and governance |
+| [Constitution](CONSTITUTION.md) | Engineering laws and governance (v0.1.0 effective on ratification merge) |
 | [Architecture](docs/02-architecture.md) | Components, boundaries and repository structure |
 | [Technical specification](docs/03-technical-specification.md) | Normative target requirements, acceptance criteria and contracts |
 | [Command registry](docs/04-command-registry.md) | Proposed CLI and skill naming and behavior |
 | [Workflows](docs/05-workflows.md) | Greenfield, brownfield, review and integration |
 | [Security and governance](docs/06-security-governance.md) | Threat model and enforcement requirements |
+| [Repository governance](docs/repository-governance.md) | Verified GitHub protection and security settings |
 | [Roadmap](docs/07-roadmap.md) | Release milestones and verification gates |
 | [Architecture decisions](docs/decisions/ADR-0001-baseline.md) | Proposed decisions and open questions |
 | [Reference audit](docs/08-reference-frameworks.md) | Static design research and provenance |
 | [Build in public](docs/09-build-in-public.md) | Public contribution and disclosure boundaries |
 
-Explore the draft [schemas](schemas/README.md), [synthetic examples](examples/README.md), and [foundation proposal](docs/bootstrap/001-foundation/proposal.md). See [the initial validation record](VALIDATION.md) for checks actually performed. The constitution and foundation plan must be reviewed and ratified before implementation; no commands or runtime compatibility are claimed yet.
+Explore the draft [schemas](schemas/README.md), [synthetic examples](examples/README.md), and [foundation proposal](docs/bootstrap/001-foundation/proposal.md). See [the initial validation record](VALIDATION.md) for checks actually performed. The constitution takes effect through its owner-reviewed ratification PR. The relevant technical decisions and foundation scope still require review and approval before implementation; no commands or runtime compatibility are claimed yet.
 
 ## Get involved
 
