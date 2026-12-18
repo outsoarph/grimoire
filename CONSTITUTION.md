@@ -1,6 +1,6 @@
 # Grimoire Constitution
 
-**Version:** 0.1.0-draft | **Ratification:** pending owner approval.
+**Version:** 0.1.0 | **Ratification:** effective upon owner-approved merge of the initial ratification pull request into `main`.
 
 ## G-01 — Specify intent before implementation
 Every nontrivial behavior change must have an immutable change identity, clearly scoped requirements, observable acceptance criteria, an impact assessment, and an approved implementation plan or appropriately lightweight equivalent. Do not implement unresolved material requirements. A bug may use a lightweight change with reproduction, expected behavior, fix scope, and regression criteria.
