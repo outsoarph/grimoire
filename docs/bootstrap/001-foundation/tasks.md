@@ -1,36 +1,41 @@
-# Generated task review view (draft)
+# Generated task review view
 
-Change: `chg-0bc4519c-198d-4cc9-b12d-fc49db98dbe5` · Revision 1
+Change: `chg-0bc4519c-198d-4cc9-b12d-fc49db98dbe5` · Revision 2
 
-> Derived from tasks.json; status/approval not implied.
+> Derived from tasks.json. This view is not approval or execution authority; readiness is derived from validated scope, policy, approved refs and prerequisite evidence.
 
-## T001 — Technology and provenance spike
+## T001 — Technology, provenance and bootstrap CI spike
 
-Prove the candidate runtime/CLI/distribution choices in a small disposable prototype; record decision.
+Evaluate TypeScript/Node.js versus Python in disposable prototypes; record a reviewed technology/packaging ADR and evidence, establish baseline validation CI and a trusted check registry before core development. No production runtime or unapproved network access.
 
-- Requirements: REQ-PORT-001, REQ-CLI-001
+- Requirements: REQ-PORT-001, REQ-CLI-001, REQ-CLI-002, REQ-QA-001, REQ-SEC-001
 - Dependencies: None
-- Risk: low
-- Write scope: docs/decisions/**, fixtures/spike/**
-- Checks: doc-review
+- Risk: high
+- Write scope: `docs/decisions/**`, `fixtures/spike/**`, `docs/checks/**`, `.github/workflows/**`, `scripts/bootstrap/**`, `tests/bootstrap/**`
+- Checks: doc-review, bootstrap-ci
 
 Acceptance:
 - T001-AC-01: ADR and license review rationale recorded. (manual)
 - T001-AC-02: A grim-prefixed prototype launches and reports its environment without claiming production compatibility. (manual)
+- T001-AC-03: Compare a pinned CLI prototype, packaging, offline determinism and safe Git/runtime boundaries; record selected stack/platform support, dependency license provenance and any blockers in owner-reviewed ADR. No speculative compatibility claim. (manual)
+- T001-AC-04: Run a new bootstrap validation workflow against synthetic artifacts; capture successful and intentionally failing check receipts, use pinned actions and read-only tokens, and have an administrator require the verified baseline check on main before T002 starts. (manual)
+- T001-AC-05: Define reviewed executable argv, timeouts and evidence for unit/contract/golden checks in the chosen stack; clarify runtime-smoke capability and check policy. Confirm actual source root and exact candidate write paths; reapprove affected scope/policy digest before T002 can start. (manual)
+- T001-AC-06: Run the standalone synthetic benchmark protocol where the fixture and evaluator are available; record actual setup/run limitations and any blocker. No claim of framework comparisons without measured evidence. (manual)
 
 ## T002 — Scaffold and diagnose a project
 
-Deliver local grim-init, grim-status and grim-doctor vertical slice with safe default config and validation.
+Deliver local grim-init, grim-status and grim-doctor vertical slice with safe default config and validation. Use only the T001-approved toolchain, package manifests, paths and reviewed CI checks; do not initialize multiple competing stacks.
 
 - Requirements: REQ-CORE-001, REQ-CORE-002, REQ-CORE-008, REQ-CLI-001, REQ-CLI-002, REQ-SEC-001
 - Dependencies: T001
 - Risk: medium
-- Write scope: packages/cli/**, packages/core/**, templates/**, tests/scaffold/**, schemas/**
+- Write scope: `packages/cli/**`, `packages/core/**`, `templates/**`, `tests/scaffold/**`, `schemas/**`, `package.json`, `package-lock.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `tsconfig.json`, `tsconfig.base.json`, `pyproject.toml`, `uv.lock`, `requirements-dev.txt`, `.gitignore`, `tests/contract/**`, `.github/workflows/**`
 - Checks: unit, contract
 
 Acceptance:
 - T002-AC-01: Repeat init preserves content and dry-run writes nothing. (automated)
 - T002-AC-02: Invalid root/path/schema are rejected; JSON output and exit codes conform. (automated)
+- T002-AC-03: Greenfield and brownfield fixtures validate mode behavior, conflict preservation, actionable unknown flags, machine-readable diagnostics and offline deterministic operations; the selected package manifests and lockfile are reviewed. (automated)
 
 ## T003 — Validate a complete draft change
 
@@ -39,12 +44,13 @@ Implement change load, delta grammar, requirement inventory, structured graph, g
 - Requirements: REQ-CORE-003, REQ-CORE-004, REQ-CORE-005, REQ-CORE-006
 - Dependencies: T002
 - Risk: medium
-- Write scope: packages/core/**, packages/cli/**, schemas/**, tests/artifacts/**
+- Write scope: `packages/core/**`, `packages/cli/**`, `schemas/**`, `tests/artifacts/**`, `fixtures/artifacts/**`
 - Checks: unit, contract
 
 Acceptance:
 - T003-AC-01: Valid fixture has deterministic digest and topological task order. (automated)
 - T003-AC-02: Malformed delta, duplicate IDs, cycles, unknown refs and overlapping unordered write scopes fail. (automated)
+- T003-AC-03: Changing a bound file invalidates the digest; modifying a generated view changes no digest; delta removal/replacement requires a known expected baseline and preserves unrelated requirements. (automated)
 
 ## T004 — Install and exercise draft workflow skills
 
@@ -53,12 +59,13 @@ Deliver composable grim-prefixed skill templates and installation/update manifes
 - Requirements: REQ-CLI-003, REQ-KNOW-002, REQ-KNOW-003, REQ-CORE-003
 - Dependencies: T003
 - Risk: medium
-- Write scope: skills/**, templates/**, packages/cli/**, packages/core/**, tests/skills/**
+- Write scope: `skills/**`, `templates/**`, `packages/cli/**`, `packages/core/**`, `tests/skills/**`, `fixtures/skills/**`
 - Checks: unit, contract
 
 Acceptance:
 - T004-AC-01: Skill install detects collisions and preserves unrelated files. (automated)
 - T004-AC-02: Greenfield and brownfield sample draft follows documented contracts and labels evidence gaps. (automated)
+- T004-AC-03: Version/hash manifest supports safe upgrade, backup/refusal of collisions, and preserves all non-owned skills. (automated)
 
 ## T005 — Gate a mission with approved scope
 
@@ -67,12 +74,13 @@ Bind local approval to validated digest, commit, required check policy, human de
 - Requirements: REQ-GOV-001, REQ-GOV-002, REQ-GOV-004, REQ-CORE-006, REQ-SEC-001
 - Dependencies: T004
 - Risk: high
-- Write scope: packages/core/**, packages/cli/**, tests/policy/**
+- Write scope: `packages/core/**`, `packages/cli/**`, `tests/policy/**`
 - Checks: unit, contract
 
 Acceptance:
 - T005-AC-01: Missing approval, stale bytes or critical risk blocks execution. (automated)
 - T005-AC-02: Untrusted records cannot grant authority; local review limitations are documented. (automated)
+- T005-AC-03: High-risk missions require explicit authorized human approval; local convenience approval never substitutes for team review; production/direct-main/destructive requests are denied by default. (automated)
 
 ## T006 — Start bounded isolated local execution
 
@@ -81,12 +89,13 @@ Create a mission manifest and local worktree; use fake runtime, then adapter fea
 - Requirements: REQ-EXEC-001, REQ-EXEC-002, REQ-EXEC-003, REQ-PORT-001, REQ-SEC-001
 - Dependencies: T005
 - Risk: high
-- Write scope: packages/git/**, packages/runtime-codex/**, packages/cli/**, packages/core/**, tests/runtime/**
+- Write scope: `packages/git/**`, `packages/runtime-codex/**`, `packages/cli/**`, `packages/core/**`, `tests/runtime/**`, `fixtures/runtime/**`
 - Checks: unit, contract
 
 Acceptance:
 - T006-AC-01: Approved base remains unchanged; task writes isolated to worktree. (automated)
 - T006-AC-02: Timeout, unconfigured runtime, unsafe path and blocked approval are handled explicitly. (automated)
+- T006-AC-03: Runtime capability response and mission validation bind task, digest, scope, approved base, timeout and budget; unavailable runtime produces explicit error without external effect. (automated)
 
 ## T007 — Generate independent verification evidence
 
@@ -95,12 +104,13 @@ Execute reviewed check registry and scope diff; map acceptance and separate huma
 - Requirements: REQ-QA-001, REQ-QA-002, REQ-QA-003
 - Dependencies: T006
 - Risk: high
-- Write scope: packages/core/**, packages/cli/**, tests/verification/**
+- Write scope: `packages/core/**`, `packages/cli/**`, `tests/verification/**`
 - Checks: unit, contract
 
 Acceptance:
 - T007-AC-01: Required failed/not-run checks block ready state. (automated)
 - T007-AC-02: Receipt binds exact reviewed ref; outside-scope changes and missing evidence are rejected. (automated)
+- T007-AC-03: Record pass/fail/not-run, evaluated ref, timestamps, redacted log evidence, exit code, and acceptance mapping; show test-first evidence or reviewed exception; human acceptance remains separate. (automated)
 
 ## T008 — Reconcile a verified change into spec archive
 
@@ -109,38 +119,41 @@ Compute and apply archive plan only for accepted scope with baseline conflict ch
 - Requirements: REQ-CORE-007, REQ-KNOW-001
 - Dependencies: T007
 - Risk: high
-- Write scope: packages/core/**, packages/cli/**, tests/archive/**
+- Write scope: `packages/core/**`, `packages/cli/**`, `tests/archive/**`, `fixtures/archive/**`
 - Checks: unit, contract
 
 Acceptance:
 - T008-AC-01: Dry-run archive is nonmutating and conflict causes no partial updates. (automated)
 - T008-AC-02: Accepted delta updates correct capability and preserves unrelated requirements/history. (automated)
+- T008-AC-03: Final integration plan includes accepted delta and archived proposal/design/tasks in one reviewed change; missing acceptance or stale evaluated state blocks archive. (automated)
 
-## T009 — Verify end-to-end local golden workflow
+## T009 — Verify end-to-end local golden workflow and CI
 
-Run synthetic greenfield/brownfield, invalid, stale and safe failure flows in CI.
+Extend the existing trusted baseline CI with the synthetic greenfield/brownfield, invalid, stale and safe failure golden workflows. No new privileged workflow grants.
 
 - Requirements: REQ-CORE-001, REQ-CORE-003, REQ-GOV-001, REQ-EXEC-001, REQ-QA-001, REQ-KNOW-001, REQ-CLI-001, REQ-CLI-002, REQ-PORT-001
 - Dependencies: T008
-- Risk: medium
-- Write scope: fixtures/**, tests/e2e/**, .github/workflows/**
+- Risk: high
+- Write scope: `fixtures/**`, `tests/e2e/**`, `.github/workflows/**`
 - Checks: golden, contract
 
 Acceptance:
 - T009-AC-01: Golden workflow completes from draft to reviewed archive; negative policy tests pass. (automated)
 - T009-AC-02: Package public commands and skill IDs match grim-*; no live integration assumed. (automated)
+- T009-AC-03: Independent golden checks run on exact integration head with reviewed least-privilege workflow configuration; verify negative scope, stale approval, required-check failure and noninteractive failure paths. (automated)
 
 ## T010 — Review release readiness and runtime compatibility
 
-Confirm chosen stack and actual Codex adapter through authorized disposable smoke, document limits and prepare release candidate.
+Confirm chosen stack and actual Codex adapter through authorized disposable smoke, document limits and prepare release candidate. A real Codex compatibility claim requires an authorized, configured, successful smoke with verifiable receipts. If unavailable, stop release readiness or request a reviewed scope revision; no publishing or release tag without separate authorization.
 
 - Requirements: REQ-EXEC-003, REQ-CLI-001, REQ-CLI-003, REQ-PORT-001
 - Dependencies: T009
 - Risk: medium
-- Write scope: docs/**, README.md, package.json, packages/cli/**
+- Write scope: `docs/**`, `README.md`, `package.json`, `packages/cli/**`, `CHANGELOG.md`, `package-lock.json`, `pnpm-lock.yaml`, `pyproject.toml`, `uv.lock`
 - Checks: doc-review, golden, runtime-smoke
 
 Acceptance:
 - T010-AC-01: Owner-reviewed release notes distinguish mock and real runtime results. (manual)
 - T010-AC-02: If actual Codex smoke is blocked, report blocker and do not claim compatibility. (manual)
+- T010-AC-03: Review complete requirement coverage, approved architecture and security, actual CI results and original dependency provenance; maintainer decides release. A skipped mandatory smoke is blocked unless an explicit reviewed release-scope revision removes the claim. (manual)
 

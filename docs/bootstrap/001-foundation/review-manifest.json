@@ -1,0 +1,126 @@
+{
+  "schemaVersion": 1,
+  "purpose": "grimoire:bootstrap-review:v1",
+  "baseCommit": "3874d70c9b23817731079027d122b88bf13a7f17",
+  "changeId": "chg-0bc4519c-198d-4cc9-b12d-fc49db98dbe5",
+  "revision": 2,
+  "digest": "sha256:0cf6c43a6f35b77ad8fa8496ddc6fbdec1d4e30ede64de4494cce80cb6982198",
+  "paths": [
+    {
+      "path": "CONSTITUTION.md",
+      "sha256": "1f4e0e984ae946edaf915dc67196138c570e3783cd39a0373b1cc1f9e47a496f"
+    },
+    {
+      "path": "docs/02-architecture.md",
+      "sha256": "06030bcb3b81ee1fcaf1eda5fef2e1e2b3041cd26078ae02400612d247fdb615"
+    },
+    {
+      "path": "docs/03-technical-specification.md",
+      "sha256": "b1d4d566a26a8b3b2924ecbf49398b37307a4288e44ebc62ffe4b877b6fa34b6"
+    },
+    {
+      "path": "docs/04-command-registry.md",
+      "sha256": "ead1533c6409c8373b887d714a082915183773a6e39a2e815b6dcf6fa4e45e4b"
+    },
+    {
+      "path": "docs/06-security-governance.md",
+      "sha256": "c9aedd7141781898efc5d3236145a45a76cbc9685c33a3a6dc44f3377630288a"
+    },
+    {
+      "path": "docs/07-roadmap.md",
+      "sha256": "01f3ab4a474c1b3bf1a252f2c25b752d2b4d4a0832f102c80f9ef7f11e63a78f"
+    },
+    {
+      "path": "docs/bootstrap/001-foundation/baseline.md",
+      "sha256": "bd37d0fb6876bcad562277d0d9b42559a04f421ba3d9f4cd52f5b5029ae0bc8a"
+    },
+    {
+      "path": "docs/bootstrap/001-foundation/change.json",
+      "sha256": "152720bac559dd8f5b1b8ddd5fe14e54512db0bcfbe0d49071cd847f72c94791"
+    },
+    {
+      "path": "docs/bootstrap/001-foundation/check-contract.md",
+      "sha256": "04465c125800bdfa44819059d69c388981c7bd6d1ece9adb8c2f1c37fed709d4"
+    },
+    {
+      "path": "docs/bootstrap/001-foundation/design.md",
+      "sha256": "58a7575edcac2d10b6e5d73b322d2816d25cae88081b50cbfa0f220e88d99c3f"
+    },
+    {
+      "path": "docs/bootstrap/001-foundation/plan.md",
+      "sha256": "0f82c8c2761651e394721de9e0f04c621084087dd189ecc254fe0be47dacb87b"
+    },
+    {
+      "path": "docs/bootstrap/001-foundation/proposal.md",
+      "sha256": "45160e9974d4a470f1b56d442dfd2784b06757c4074bc88c604f7f0df6fa6851"
+    },
+    {
+      "path": "docs/bootstrap/001-foundation/specs/cli/delta.md",
+      "sha256": "b95db15a97a82c9cefd0485275828980d8031c26aa544624eaf09a31818640b5"
+    },
+    {
+      "path": "docs/bootstrap/001-foundation/specs/core/delta.md",
+      "sha256": "8b0852bfcd7fe56781e647cec01f470a4a0337684e2d8ccaf98992c667394af7"
+    },
+    {
+      "path": "docs/bootstrap/001-foundation/specs/execution/delta.md",
+      "sha256": "12df75237a075761a583b009beceeb1de68a8fb08da9a94525c1b1e0ac32328a"
+    },
+    {
+      "path": "docs/bootstrap/001-foundation/specs/governance/delta.md",
+      "sha256": "5e7fedb6b123e346a8935026ff43dc18e281a2b720c63303759dd36cdcff14fd"
+    },
+    {
+      "path": "docs/bootstrap/001-foundation/specs/knowledge/delta.md",
+      "sha256": "498496c693da0daece176cc59d22f0ed8be2864ee44537e8d072534790ec1900"
+    },
+    {
+      "path": "docs/bootstrap/001-foundation/specs/portability/delta.md",
+      "sha256": "75813a7c268ff74a0798f74e68fa9efc72f1cb4f6feb46ee3e4f3be32fd6ef53"
+    },
+    {
+      "path": "docs/bootstrap/001-foundation/specs/security/delta.md",
+      "sha256": "0db6a21be2a3ecc5313143e32ab4edd4dd5918ef9b2bf1a43041ce1941814556"
+    },
+    {
+      "path": "docs/bootstrap/001-foundation/specs/verification/delta.md",
+      "sha256": "044aaa39e163e50007fa609a407380aac3864bfe5e1b892083d8bc1a0f74e075"
+    },
+    {
+      "path": "docs/bootstrap/001-foundation/tasks.json",
+      "sha256": "5b41da94eff214782db8e1743239741d60ce3014c0dbf140a3b304b04e88dbd4"
+    },
+    {
+      "path": "docs/decisions/ADR-0001-baseline.md",
+      "sha256": "b70034c1e787b5c873b317f895d17cbbcb9a92938e8d1dccfe8c6ea54f23a123"
+    },
+    {
+      "path": "docs/repository-governance.md",
+      "sha256": "cfbb66239c60cdc5cb475e19d52bc37677a8a97191b853e96d905760bb4c6fd1"
+    },
+    {
+      "path": "schemas/approval.schema.json",
+      "sha256": "0bde94027fbe4ddd2ddd3a27cc7971bdd8955d861f9dbc075194c3fffd832b08"
+    },
+    {
+      "path": "schemas/change.schema.json",
+      "sha256": "2e88c70e1deef9cc30d852426d7c299355935a7fc81caa3646f17208797dd7eb"
+    },
+    {
+      "path": "schemas/config.schema.json",
+      "sha256": "864b35b56765a52d6fd4d4d520c4c52b9b52dca1e899bd623dfa8a81f70bc6f2"
+    },
+    {
+      "path": "schemas/evidence.schema.json",
+      "sha256": "912874a9d3e43dc6e7193a250ff6451616c7d99d05a33380532372c0744b9e45"
+    },
+    {
+      "path": "schemas/mission.schema.json",
+      "sha256": "46a1d17a9fab0e5cde36d9697634eea9f61976215004d56c385a69d55b053bad"
+    },
+    {
+      "path": "schemas/task-graph.schema.json",
+      "sha256": "9db09910f1900f9262f2532c2c8935d51fe3868681960ed6afa46fbe8dd70763"
+    }
+  ]
+}
