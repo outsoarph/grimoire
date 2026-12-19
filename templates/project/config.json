@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "projectSlug": "project",
+  "mode": "greenfield",
+  "runtime": "unconfigured",
+  "workProvider": "local",
+  "policyPreset": "local-review",
+  "checks": []
+}

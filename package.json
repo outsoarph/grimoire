@@ -1,0 +1,22 @@
+{
+  "name": "grimoire",
+  "version": "0.1.0-draft",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "packageManager": "npm@11.21.3",
+  "engines": {
+    "node": "24.24.0"
+  },
+  "bin": {
+    "grim-init": "./packages/cli/bin/grim-init.ts",
+    "grim-status": "./packages/cli/bin/grim-status.ts",
+    "grim-doctor": "./packages/cli/bin/grim-doctor.ts"
+  },
+  "files": [
+    "packages/cli",
+    "packages/core",
+    "schemas",
+    "templates"
+  ]
+}
