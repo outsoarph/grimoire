@@ -1,24 +1,32 @@
 {
   "schemaVersion": 1,
   "changeId": "chg-0bc4519c-198d-4cc9-b12d-fc49db98dbe5",
-  "revision": 1,
+  "revision": 2,
   "tasks": [
     {
       "id": "T001",
-      "title": "Technology and provenance spike",
-      "objective": "Prove the candidate runtime/CLI/distribution choices in a small disposable prototype; record decision.",
+      "title": "Technology, provenance and bootstrap CI spike",
+      "objective": "Evaluate TypeScript/Node.js versus Python in disposable prototypes; record a reviewed technology/packaging ADR and evidence, establish baseline validation CI and a trusted check registry before core development. No production runtime or unapproved network access.",
       "requirementIds": [
         "REQ-PORT-001",
-        "REQ-CLI-001"
+        "REQ-CLI-001",
+        "REQ-CLI-002",
+        "REQ-QA-001",
+        "REQ-SEC-001"
       ],
       "dependsOn": [],
       "writePaths": [
         "docs/decisions/**",
-        "fixtures/spike/**"
+        "fixtures/spike/**",
+        "docs/checks/**",
+        ".github/workflows/**",
+        "scripts/bootstrap/**",
+        "tests/bootstrap/**"
       ],
-      "risk": "low",
+      "risk": "high",
       "checks": [
-        "doc-review"
+        "doc-review",
+        "bootstrap-ci"
       ],
       "acceptance": [
         {
@@ -30,13 +38,33 @@
           "criterionId": "T001-AC-02",
           "description": "A grim-prefixed prototype launches and reports its environment without claiming production compatibility.",
           "evidenceType": "manual"
+        },
+        {
+          "criterionId": "T001-AC-03",
+          "description": "Compare a pinned CLI prototype, packaging, offline determinism and safe Git/runtime boundaries; record selected stack/platform support, dependency license provenance and any blockers in owner-reviewed ADR. No speculative compatibility claim.",
+          "evidenceType": "manual"
+        },
+        {
+          "criterionId": "T001-AC-04",
+          "description": "Run a new bootstrap validation workflow against synthetic artifacts; capture successful and intentionally failing check receipts, use pinned actions and read-only tokens, and have an administrator require the verified baseline check on main before T002 starts.",
+          "evidenceType": "manual"
+        },
+        {
+          "criterionId": "T001-AC-05",
+          "description": "Define reviewed executable argv, timeouts and evidence for unit/contract/golden checks in the chosen stack; clarify runtime-smoke capability and check policy. Confirm actual source root and exact candidate write paths; reapprove affected scope/policy digest before T002 can start.",
+          "evidenceType": "manual"
+        },
+        {
+          "criterionId": "T001-AC-06",
+          "description": "Run the standalone synthetic benchmark protocol where the fixture and evaluator are available; record actual setup/run limitations and any blocker. No claim of framework comparisons without measured evidence.",
+          "evidenceType": "manual"
         }
       ]
     },
     {
       "id": "T002",
       "title": "Scaffold and diagnose a project",
-      "objective": "Deliver local grim-init, grim-status and grim-doctor vertical slice with safe default config and validation.",
+      "objective": "Deliver local grim-init, grim-status and grim-doctor vertical slice with safe default config and validation. Use only the T001-approved toolchain, package manifests, paths and reviewed CI checks; do not initialize multiple competing stacks. Trusted workflow edits require explicit high-risk authorization and CI-policy review.",
       "requirementIds": [
         "REQ-CORE-001",
         "REQ-CORE-002",
@@ -53,9 +81,21 @@
         "packages/core/**",
         "templates/**",
         "tests/scaffold/**",
-        "schemas/**"
+        "schemas/**",
+        "package.json",
+        "package-lock.json",
+        "pnpm-lock.yaml",
+        "pnpm-workspace.yaml",
+        "tsconfig.json",
+        "tsconfig.base.json",
+        "pyproject.toml",
+        "uv.lock",
+        "requirements-dev.txt",
+        ".gitignore",
+        "tests/contract/**",
+        ".github/workflows/**"
       ],
-      "risk": "medium",
+      "risk": "high",
       "checks": [
         "unit",
         "contract"
@@ -70,6 +110,16 @@
           "criterionId": "T002-AC-02",
           "description": "Invalid root/path/schema are rejected; JSON output and exit codes conform.",
           "evidenceType": "automated"
+        },
+        {
+          "criterionId": "T002-AC-03",
+          "description": "Greenfield and brownfield fixtures validate mode behavior, conflict preservation, actionable unknown flags, machine-readable diagnostics and offline deterministic operations; the selected package manifests and lockfile are reviewed.",
+          "evidenceType": "automated"
+        },
+        {
+          "criterionId": "T002-AC-04",
+          "description": "Before T002 starts, an authorized human explicitly approves its high-risk scope, including trusted workflow edits, at the reviewed base and scope/policy digest. Independently review any workflow changes against the trusted CI policy, including pinned actions, least-privilege permissions and required checks, before acceptance.",
+          "evidenceType": "manual"
         }
       ]
     },
@@ -90,7 +140,8 @@
         "packages/core/**",
         "packages/cli/**",
         "schemas/**",
-        "tests/artifacts/**"
+        "tests/artifacts/**",
+        "fixtures/artifacts/**"
       ],
       "risk": "medium",
       "checks": [
@@ -106,6 +157,11 @@
         {
           "criterionId": "T003-AC-02",
           "description": "Malformed delta, duplicate IDs, cycles, unknown refs and overlapping unordered write scopes fail.",
+          "evidenceType": "automated"
+        },
+        {
+          "criterionId": "T003-AC-03",
+          "description": "Changing a bound file invalidates the digest; modifying a generated view changes no digest; delta removal/replacement requires a known expected baseline and preserves unrelated requirements.",
           "evidenceType": "automated"
         }
       ]
@@ -128,7 +184,8 @@
         "templates/**",
         "packages/cli/**",
         "packages/core/**",
-        "tests/skills/**"
+        "tests/skills/**",
+        "fixtures/skills/**"
       ],
       "risk": "medium",
       "checks": [
@@ -144,6 +201,11 @@
         {
           "criterionId": "T004-AC-02",
           "description": "Greenfield and brownfield sample draft follows documented contracts and labels evidence gaps.",
+          "evidenceType": "automated"
+        },
+        {
+          "criterionId": "T004-AC-03",
+          "description": "Version/hash manifest supports safe upgrade, backup/refusal of collisions, and preserves all non-owned skills.",
           "evidenceType": "automated"
         }
       ]
@@ -182,6 +244,11 @@
           "criterionId": "T005-AC-02",
           "description": "Untrusted records cannot grant authority; local review limitations are documented.",
           "evidenceType": "automated"
+        },
+        {
+          "criterionId": "T005-AC-03",
+          "description": "High-risk missions require explicit authorized human approval; local convenience approval never substitutes for team review; production/direct-main/destructive requests are denied by default.",
+          "evidenceType": "automated"
         }
       ]
     },
@@ -204,7 +271,8 @@
         "packages/runtime-codex/**",
         "packages/cli/**",
         "packages/core/**",
-        "tests/runtime/**"
+        "tests/runtime/**",
+        "fixtures/runtime/**"
       ],
       "risk": "high",
       "checks": [
@@ -220,6 +288,11 @@
         {
           "criterionId": "T006-AC-02",
           "description": "Timeout, unconfigured runtime, unsafe path and blocked approval are handled explicitly.",
+          "evidenceType": "automated"
+        },
+        {
+          "criterionId": "T006-AC-03",
+          "description": "Runtime capability response and mission validation bind task, digest, scope, approved base, timeout and budget; unavailable runtime produces explicit error without external effect.",
           "evidenceType": "automated"
         }
       ]
@@ -256,6 +329,11 @@
           "criterionId": "T007-AC-02",
           "description": "Receipt binds exact reviewed ref; outside-scope changes and missing evidence are rejected.",
           "evidenceType": "automated"
+        },
+        {
+          "criterionId": "T007-AC-03",
+          "description": "Record pass/fail/not-run, evaluated ref, timestamps, redacted log evidence, exit code, and acceptance mapping; show test-first evidence or reviewed exception; human acceptance remains separate.",
+          "evidenceType": "automated"
         }
       ]
     },
@@ -273,7 +351,8 @@
       "writePaths": [
         "packages/core/**",
         "packages/cli/**",
-        "tests/archive/**"
+        "tests/archive/**",
+        "fixtures/archive/**"
       ],
       "risk": "high",
       "checks": [
@@ -290,13 +369,18 @@
           "criterionId": "T008-AC-02",
           "description": "Accepted delta updates correct capability and preserves unrelated requirements/history.",
           "evidenceType": "automated"
+        },
+        {
+          "criterionId": "T008-AC-03",
+          "description": "Final integration plan includes accepted delta and archived proposal/design/tasks in one reviewed change; missing acceptance or stale evaluated state blocks archive.",
+          "evidenceType": "automated"
         }
       ]
     },
     {
       "id": "T009",
-      "title": "Verify end-to-end local golden workflow",
-      "objective": "Run synthetic greenfield/brownfield, invalid, stale and safe failure flows in CI.",
+      "title": "Verify end-to-end local golden workflow and CI",
+      "objective": "Extend the existing trusted baseline CI with the synthetic greenfield/brownfield, invalid, stale and safe failure golden workflows. No new privileged workflow grants.",
       "requirementIds": [
         "REQ-CORE-001",
         "REQ-CORE-003",
@@ -316,7 +400,7 @@
         "tests/e2e/**",
         ".github/workflows/**"
       ],
-      "risk": "medium",
+      "risk": "high",
       "checks": [
         "golden",
         "contract"
@@ -331,13 +415,18 @@
           "criterionId": "T009-AC-02",
           "description": "Package public commands and skill IDs match grim-*; no live integration assumed.",
           "evidenceType": "automated"
+        },
+        {
+          "criterionId": "T009-AC-03",
+          "description": "Independent golden checks run on exact integration head with reviewed least-privilege workflow configuration; verify negative scope, stale approval, required-check failure and noninteractive failure paths.",
+          "evidenceType": "automated"
         }
       ]
     },
     {
       "id": "T010",
       "title": "Review release readiness and runtime compatibility",
-      "objective": "Confirm chosen stack and actual Codex adapter through authorized disposable smoke, document limits and prepare release candidate.",
+      "objective": "Confirm chosen stack and actual Codex adapter through authorized disposable smoke, document limits and prepare release candidate. A real Codex compatibility claim requires an authorized, configured, successful smoke with verifiable receipts. If unavailable, stop release readiness or request a reviewed scope revision; no publishing or release tag without separate authorization.",
       "requirementIds": [
         "REQ-EXEC-003",
         "REQ-CLI-001",
@@ -351,7 +440,12 @@
         "docs/**",
         "README.md",
         "package.json",
-        "packages/cli/**"
+        "packages/cli/**",
+        "CHANGELOG.md",
+        "package-lock.json",
+        "pnpm-lock.yaml",
+        "pyproject.toml",
+        "uv.lock"
       ],
       "risk": "medium",
       "checks": [
@@ -368,6 +462,11 @@
         {
           "criterionId": "T010-AC-02",
           "description": "If actual Codex smoke is blocked, report blocker and do not claim compatibility.",
+          "evidenceType": "manual"
+        },
+        {
+          "criterionId": "T010-AC-03",
+          "description": "Review complete requirement coverage, approved architecture and security, actual CI results and original dependency provenance; maintainer decides release. A skipped mandatory smoke is blocked unless an explicit reviewed release-scope revision removes the claim.",
           "evidenceType": "manual"
         }
       ]

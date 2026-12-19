@@ -1,8 +1,14 @@
-# Foundation plan draft
+# Foundation plan · revision 2
 
-- T001: decide tech/distribution/provenance after controlled spike.
-- T002–T004: scaffold, core artifact/delta graph and skill generator.
-- T005–T008: approvals, runtime isolation, verifiable checks, archive.
-- T009–T010: golden loop, robustness, release and configured runtime proof.
+Canonical task definitions are [tasks.json](tasks.json). [tasks.md](tasks.md) is a generated review view, not independent status or authority. GitHub milestone #1 is a tracker; issue bodies link to exact reviewed Git definitions. The ten stable task IDs and prerequisite chain are preserved. Explicit acceptance criteria and scoped candidate paths must be checked before each task starts.
 
-The canonical graph is tasks.json. It is draft engineering work, not a published GitHub backlog. Tasks are sequenced conservatively where files/contract dependencies overlap. Before approval, refine paths and check IDs against actual repository; scope new requirements via approved deltas. Check IDs are illustrative until the project installs a trusted check registry. Every task has testable outcomes.
+| Gate | Tasks | Evidence / authorization |
+|---|---|---|
+| Decision and baseline CI | T001 | Maintainer-authorized disposable spike; reviewed ADR, dependency provenance, actual trusted check registry, verified positive/negative baseline CI, administrator-required check on main. Human review of the updated technology and policy before T002. |
+| Deterministic foundation | T002–T004 | Approved stack and narrowed write scope; explicit high-risk T002 authorization and independent CI-policy review for workflow edits; scaffold/contracts and artifact/skill checks; local deterministic positive/negative tests. |
+| Governance and local execution | T005–T008 | Explicit high-risk scope approval; fake runtime first, isolated worktree; independent verification and safe archive planning. |
+| Integration and release readiness | T009–T010 | Golden CI checks at evaluated ref, all acceptance mapped, reviewed security/ADR, actual configured runtime smoke before real Codex compatibility claim. Human release decision separate from readiness. |
+
+## Eligibility
+
+T001 is the first candidate after owner-reviewed foundation approval; because it changes trusted CI, require explicit high-risk task authorization. T002 also requires separate explicit high-risk authorization for its scope, including trusted workflow edits, and independent CI-policy review of any such changes before acceptance. Before any task, bind actual approved base and current scope/policy digest, identify trusted checks and a human reviewer, confirm prerequisites are integrated, and approve bounded execution identity/budget. All later tasks initially blocked by prerequisites; if T001 changes a bound ADR, write paths or registry, revise and reapprove affected scope before T002. A GitHub milestone or issue is planning evidence, not a runtime gate. Do not auto-assign or dispatch.

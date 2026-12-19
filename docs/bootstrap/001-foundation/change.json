@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "changeId": "chg-0bc4519c-198d-4cc9-b12d-fc49db98dbe5",
+  "revision": 2,
+  "slug": "grimoire-local-foundation",
+  "title": "Grimoire v0.1 local foundation",
+  "mode": "greenfield",
+  "kind": "feature",
+  "risk": "high",
+  "baseCommit": "3874d70c9b23817731079027d122b88bf13a7f17",
+  "createdAt": "2026-12-18T18:23:12Z",
+  "source": {
+    "provider": "github",
+    "reference": "https://github.com/outsoarph/grimoire/milestone/1"
+  },
+  "touchedCapabilities": [
+    "core",
+    "governance",
+    "execution",
+    "verification",
+    "knowledge",
+    "cli",
+    "portability",
+    "security"
+  ]
+}
