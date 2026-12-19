@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -40,8 +40,11 @@ function json(result: ReturnType<typeof run>) {
     schemaVersion: number;
     command: string;
     ok: boolean;
+    code: string;
+    message: string;
     data: Record<string, unknown>;
     diagnostics: Array<{ code: string; severity: string; message: string }>;
+    warnings: Array<{ code: string; severity: string; message: string }>;
     exitCode: number;
   };
 }
@@ -64,6 +67,18 @@ test("grim-init creates a validated safe greenfield scaffold", t => {
     policyPreset: "local-review",
     checks: [],
   });
+
+  const labels = JSON.parse(readFileSync(join(root, ".github/labels.json"), "utf8"));
+  assert.equal(labels.schemaVersion, 1);
+  assert.deepEqual(labels.labels.map((label: { id: string; name: string }) => [label.id, label.name]), [
+    ["grimoire", "📜 grimoire"],
+    ["zero-blockers", "✨ zero-blockers"],
+    ["overnight-ready", "🌙 overnight-ready"],
+    ["blocked", "🕸️ blocked"],
+    ["needs-decision", "🧭 needs-decision"],
+    ["security", "🛡️ security"],
+    ["agent-failed", "⚠️ agent-failed"],
+  ]);
 });
 
 test("grim-init requires an explicit mode and rejects unknown flags", t => {
@@ -84,7 +99,82 @@ test("grim-init dry-run lists changes and leaves the consumer untouched", t => {
   assert.equal(output.data.state, "planned");
   assert.equal(output.data.dryRun, true);
   assert.equal((output.data.createdPaths as string[]).includes(".grimoire/config.json"), true);
+  assert.equal((output.data.createdPaths as string[]).includes(".github/labels.json"), true);
   assert.equal(readdirSync(root).sort().join("\n"), before);
+});
+
+test("repeat init validates and preserves label overrides and custom entries", t => {
+  const root = fixture(t);
+  assert.equal(run("grim-init", ["--repo", root, "--mode", "greenfield"], root).status, 0);
+  const labelsPath = join(root, ".github/labels.json");
+  const catalog = JSON.parse(readFileSync(labelsPath, "utf8"));
+  catalog.labels[0].name = "📜 managed by Grimoire";
+  catalog.labels[0].color = "123ABC";
+  catalog.labels[0].description = "Custom repository description.";
+  catalog.labels.push({
+    id: "team-release",
+    name: "🚀 team-release",
+    color: "abcdef",
+    description: "A team-defined release label.",
+  });
+  const customized = JSON.stringify(catalog, null, 2) + "\n";
+  writeFileSync(labelsPath, customized, "utf8");
+
+  const result = run("grim-init", ["--repo", root, "--mode", "greenfield", "--json"], root);
+  const output = json(result);
+  assert.equal(result.status, 0);
+  assert.equal(output.data.state, "already-initialized");
+  assert.equal(readFileSync(labelsPath, "utf8"), customized);
+});
+
+test("repeat init adds a missing label catalog without replacing other .github files", t => {
+  const root = fixture(t);
+  assert.equal(run("grim-init", ["--repo", root, "--mode", "brownfield"], root).status, 0);
+  const github = join(root, ".github");
+  const labelsPath = join(github, "labels.json");
+  rmSync(labelsPath);
+  const notesPath = join(github, "OWNER-NOTES.md");
+  writeFileSync(notesPath, "preserve repository notes\n", "utf8");
+
+  const output = json(run("grim-init", ["--repo", root, "--mode", "brownfield", "--json"], root));
+  assert.equal(output.exitCode, 0);
+  assert.equal(output.data.state, "initialized");
+  assert.equal(readFileSync(labelsPath, "utf8").includes("zero-blockers"), true);
+  assert.equal(readFileSync(notesPath, "utf8"), "preserve repository notes\n");
+});
+
+test("grim-init rejects invalid label catalogs without changing the project", t => {
+  const root = fixture(t);
+  const github = join(root, ".github");
+  mkdirSync(github);
+  const labelsPath = join(github, "labels.json");
+  const labels = [
+    { id: "grimoire", name: "duplicate", color: "7057ff", description: "Managed work." },
+    { id: "zero-blockers", name: "duplicate", color: "2da44e", description: "No dependency blockers." },
+    { id: "overnight-ready", name: "🌙 overnight-ready", color: "0969da", description: "Overnight candidate." },
+    { id: "blocked", name: "🕸️ blocked", color: "d1242f", description: "A blocker prevents progress." },
+    { id: "needs-decision", name: "🧭 needs-decision", color: "bf8700", description: "A decision is needed." },
+    { id: "security", name: "🛡️ security", color: "8250df", description: "Security-sensitive work." },
+    { id: "agent-failed", name: "⚠️ agent-failed", color: "6e7781", description: "The agent hit a hard stop." },
+  ];
+  writeFileSync(labelsPath, JSON.stringify({
+    schemaVersion: 1,
+    labels,
+  }), "utf8");
+
+  const result = run("grim-init", ["--repo", root, "--mode", "greenfield", "--json"], root);
+  const output = json(result);
+  assert.equal(result.status, 2);
+  assert.equal(output.code, "LABEL_CATALOG_INVALID");
+  assert.equal(output.diagnostics.some(item => item.message.includes("duplicates another label name")), true);
+
+  labels[1]!.name = "✨ zero-blockers";
+  labels[6]!.color = "invalid";
+  writeFileSync(labelsPath, JSON.stringify({ schemaVersion: 1, labels }), "utf8");
+  const invalidColor = json(run("grim-init", ["--repo", root, "--mode", "greenfield", "--json"], root));
+  assert.equal(invalidColor.exitCode, 2);
+  assert.equal(invalidColor.diagnostics.some(item => item.message.includes("does not match the required pattern")), true);
+  assert.equal(readdirSync(root).sort().join("\n"), ".github");
 });
 
 test("repeat init preserves config bytes and unrelated project content", t => {
@@ -135,7 +225,7 @@ test("grim-status discovers the initialized root from a nested directory", t => 
   mkdirSync(nested, { recursive: true });
   const output = json(run("grim-status", ["--json"], nested));
   assert.equal(output.exitCode, 0);
-  assert.equal(output.data.root, root);
+  assert.equal(output.data.root, realpathSync(root));
   assert.equal(output.data.state, "initialized");
   assert.equal((output.data.readiness as { state: string }).state, "draft");
 });
