@@ -42,14 +42,6 @@ function isSafePartialScaffold(metadataPath: string): boolean {
   return true;
 }
 
-function cleanupInterruptedConfigWrites(metadataPath: string): void {
-  for (const entry of readdirSync(metadataPath, { withFileTypes: true })) {
-    if (/^\.config-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.tmp$/.test(entry.name) && entry.isFile()) {
-      unlinkSync(join(metadataPath, entry.name));
-    }
-  }
-}
-
 export function initializeProject(root: string, mode: ProjectMode, dryRun: boolean): InitResult {
   const existing = inspectConfig(root);
   const metadataPath = join(root, ".grimoire");
@@ -86,9 +78,8 @@ export function initializeProject(root: string, mode: ProjectMode, dryRun: boole
   }
   if (metadata) {
     try {
-      cleanupInterruptedConfigWrites(metadataPath);
       if (!isSafePartialScaffold(metadataPath)) {
-        return failure("INIT_CONFLICT", "The existing .grimoire directory contains user content; no files were changed.", ".grimoire", 3);
+        return failure("INIT_CONFLICT", "The existing .grimoire directory contains user content or an incomplete staging file; no files were changed.", ".grimoire", 3);
       }
     } catch {
       return failure("PROJECT_METADATA_UNREADABLE", "The .grimoire directory cannot be inspected safely.", ".grimoire", 4);
