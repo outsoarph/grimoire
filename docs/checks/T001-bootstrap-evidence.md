@@ -32,5 +32,6 @@ The inline review on PR #13 identified that Node's synchronous child-process tim
 | Regression after fix | `python3 -B -m unittest -v tests.bootstrap.test_toolchain_spike` — 5/5 passed. |
 | Bootstrap CI registry after fix | `node scripts/bootstrap/grim-check.ts bootstrap-ci` — pass; all three fixed steps completed. Contract step includes the timeout regression. |
 | Evaluated local runtime | Node `v26.4.0`, Python `3.14.7`, macOS arm64; GitHub runner evidence for this follow-up is pending. |
+| GitHub Actions run | [PR #14 Bootstrap validation run #4](https://github.com/outsoarph/grimoire/actions/runs/50426974588) — success. Checked PR merge ref `4cf10a9732379cf1c6da403186b2cef08afc71a4`, based on code head `7ffa5317b38421ed15c23b58c885e6002c744e85`; Ubuntu 24.04, Node `v24.24.0`; all three registry steps and positive/negative fixtures passed. |
 
 This correction still needs independent review. It does not change the requirement for an administrator to configure the verified `bootstrap-ci` check on `main`, and does not authorize T002.
