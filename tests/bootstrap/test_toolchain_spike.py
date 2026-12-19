@@ -3,10 +3,12 @@ import json
 import os
 from pathlib import Path
 import shutil
+import signal
 import subprocess
 import sys
 import tarfile
 import tempfile
+import time
 import unittest
 import zipapp
 
@@ -55,6 +57,29 @@ class ToolchainSpike(unittest.TestCase):
 
     def test_node_source(self):
         self.assert_cli([self.node, str(NODE / "grim-spike.ts")], "node")
+
+    @unittest.skipUnless(os.name == "posix", "the timeout regression uses a POSIX Git shim")
+    def test_node_git_timeout_kills_a_sigterm_ignoring_process(self):
+        shim = self.cwd / "git-shim"
+        shim.mkdir()
+        git = shim / "git"
+        git.write_text("#!/bin/sh\ntrap '' TERM\nwhile :; do :; done\n")
+        git.chmod(0o755)
+        command = [self.node, str(NODE / "grim-spike.ts"), "--json"]
+        env = {**self.env, "PATH": str(shim)}
+        started = time.monotonic()
+        child = subprocess.Popen(command, cwd=self.cwd, env=env, shell=False,
+                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                 text=True, start_new_session=True)
+        try:
+            stdout, stderr = child.communicate(timeout=4)
+        except subprocess.TimeoutExpired:
+            os.killpg(child.pid, signal.SIGKILL)
+            child.communicate()
+            self.fail("grim-spike did not return after its bounded Git timeout")
+        self.assertLess(time.monotonic() - started, 4)
+        self.assertEqual(child.returncode, 0, stderr)
+        self.assertIs(json.loads(stdout)["gitAvailable"], False)
 
     def test_python_source(self):
         self.assert_cli([sys.executable, "-I", str(PYTHON / "__main__.py")], "python")

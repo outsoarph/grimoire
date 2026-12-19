@@ -15,7 +15,7 @@ Canonical bootstrap registry: [scripts/bootstrap/check-registry.ts](../../script
 
 | ID | State and evidence |
 |---|---|
-| `bootstrap-ci` | Fixed sequence: Node test runner for unit tests, Node test runner for contract tests, fixed foundation validator. |
+| `bootstrap-ci` | Fixed sequence: Node test runner for unit tests, Node test runner for contract tests (including offline Node/Python prototype and SIGTERM-ignoring Git timeout regression), fixed foundation validator. |
 | `unit` | Initial tests for manifest/graph and check registry; extend beside approved core code. |
 | `contract` | Initial positive and intentionally tampered baseline child-process tests, then actual foundation manifest validation. |
 | `doc-review` | Manual independent reviewer acceptance; non-executable. |

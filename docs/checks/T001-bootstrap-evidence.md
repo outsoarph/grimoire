@@ -21,3 +21,16 @@ Environment: Linux x86-64, Node 24.24.0, Git 2.56.1. No external runtime executi
 Manifest traversal, duplicate paths, stale digest, missing bound file, symlink, unknown dependency, dependency cycle, duplicate task, unknown check ID, unsafe write scope, duplicate acceptance ID and stale revision were covered by negative assertions. The earlier paired Node/Python prototype and synthetic benchmark evidence is preserved in [T001-spike-evidence.md](T001-spike-evidence.md).
 
 These local test outcomes do not prove full product JSON Schema compatibility, TSC compilation, runtime isolation, independent human review, CI policy correctness, actual remote run success or a release. Record an exact evaluated GitHub ref and workflow run before asserting remote CI evidence. Actual GitHub required-check configuration is a separate administrator gate.
+
+## Post-merge review correction
+
+The inline review on PR #13 identified that Node's synchronous child-process timeout could wait indefinitely when the Git executable ignored SIGTERM. The spike now sets `killSignal: "SIGKILL"`, and the Python spike test installs a disposable POSIX Git shim that ignores SIGTERM. A new bootstrap contract test runs the offline spike suite, so this edge case remains in `bootstrap-ci`.
+
+| Verification | Result |
+|---|---|
+| Regression before fix | Failed after 4 seconds with `grim-spike did not return after its bounded Git timeout`; the test killed and reaped the disposable process group. |
+| Regression after fix | `python3 -B -m unittest -v tests.bootstrap.test_toolchain_spike` — 5/5 passed. |
+| Bootstrap CI registry after fix | `node scripts/bootstrap/grim-check.ts bootstrap-ci` — pass; all three fixed steps completed. Contract step includes the timeout regression. |
+| Evaluated local runtime | Node `v26.4.0`, Python `3.14.7`, macOS arm64; GitHub runner evidence for this follow-up is pending. |
+
+This correction still needs independent review. It does not change the requirement for an administrator to configure the verified `bootstrap-ci` check on `main`, and does not authorize T002.

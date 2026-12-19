@@ -44,3 +44,12 @@ test("isolated tampered review snapshot: exit 1 (required negative case)", () =>
     console.log("negative fixture receipt: exit 1 (expected rejection)");
   } finally { rmSync(temp, {recursive: true, force: true}); }
 });
+
+test("offline toolchain spike and Git timeout regression", { skip: process.platform === "win32" }, () => {
+  const result = spawnSync("python3", ["-B", "-m", "unittest", "-v", "tests.bootstrap.test_toolchain_spike"], {
+    cwd: root, encoding: "utf8", timeout: 30_000, shell: false,
+    env: { PATH: process.env.PATH ?? "", LANG: "C", LC_ALL: "C", PYTHONNOUSERSITE: "1" },
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.error, undefined, result.error?.message);
+});
