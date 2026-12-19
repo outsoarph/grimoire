@@ -19,6 +19,7 @@ if (process.argv.length !== 3 || process.argv[2] !== "--json") {
     execFileSync("git", ["--version"], {
       shell: false,
       timeout: 2000,
+      killSignal: "SIGKILL",
       stdio: "ignore",
       env: { PATH: process.env.PATH ?? "", LANG: "C", LC_ALL: "C" },
     });
