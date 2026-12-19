@@ -5,6 +5,7 @@ Schemas use JSON Schema Draft 2020-12. IDs under schemas.example.invalid are doc
 - change.schema.json — change manifest
 - task-graph.schema.json — canonical task graph
 - config.schema.json — consumer configuration and trusted check definitions
+- label-catalog.schema.json — project-local Grimoire label catalog and repository overrides
 - mission.schema.json — pinned runtime request
 - approval.schema.json — approval evidence record (local versus protected review)
 - evidence.schema.json — redacted verification manifest

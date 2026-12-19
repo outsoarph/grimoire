@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "labels": [
+    {
+      "id": "grimoire",
+      "name": "grimoire",
+      "color": "7057ff",
+      "description": "Marks a work record managed through Grimoire."
+    },
+    {
+      "id": "zero-blockers",
+      "name": "zero-blockers",
+      "color": "2da44e",
+      "description": "The validated task graph records no unresolved dependency blocker. This does not by itself mean the task is ready."
+    },
+    {
+      "id": "agent-ready",
+      "name": "agent-ready",
+      "color": "0969da",
+      "description": "A display hint that the task meets Grimoire's ready-state prerequisites. It does not authorize execution."
+    },
+    {
+      "id": "agent-blocked",
+      "name": "agent-blocked",
+      "color": "d1242f",
+      "description": "A display hint that a recorded blocker prevents progress."
+    },
+    {
+      "id": "needs-human",
+      "name": "needs-human",
+      "color": "bf8700",
+      "description": "A human decision, review, or manual evidence is needed."
+    }
+  ]
+}
