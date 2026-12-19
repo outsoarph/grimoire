@@ -302,7 +302,9 @@ function scopesOverlap(left: string, right: string): boolean {
   const a = scopePrefix(left);
   const b = scopePrefix(right);
   if (!a || !b) return true;
-  return a === b || a.startsWith(b) || b.startsWith(a);
+  return a === b ||
+    (b.endsWith("/") && a.startsWith(b)) ||
+    (a.endsWith("/") && b.startsWith(a));
 }
 
 function isAncestor(taskId: string, possibleAncestor: string, dependencies: Map<string, string[]>): boolean {
