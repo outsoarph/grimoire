@@ -1,15 +1,18 @@
 # Capability delta: core
 
-**Revision 2 · ADDED**. Grimoire framework baseline is greenfield (no verified executable behavior). These requirements represent the proposed v0.1 foundation scope; reconcile accepted behavior into living specs only upon final integration. Requirement text retains the matching v0.1 rows of the [technical specification](../../../../03-technical-specification.md); scenarios clarify observable acceptance. The reviewed delta governs this change, not a shipped claim.
+**Revision 3 · ADDED**. Grimoire framework baseline is greenfield (no verified executable behavior). These requirements represent the proposed v0.1 foundation scope; reconcile accepted behavior into living specs only upon final integration. Requirement text retains the matching v0.1 rows of the [technical specification](../../../../03-technical-specification.md); scenarios clarify observable acceptance. The reviewed delta governs this change, not a shipped claim.
 
 ## ADDED Requirements
 
 ### REQ-CORE-001 — Foundation requirement
 
-grim-init initializes selected greenfield/brownfield mode; rerun is idempotent, preserves user content, refuses overwriting conflicting artifacts; dry run changes nothing.
+grim-init initializes selected greenfield/brownfield mode; rerun is idempotent, preserves user content, refuses overwriting conflicting artifacts; dry run changes nothing. It installs and validates the project-local Grimoire label catalog and repository overrides without remote provider calls.
 
 - **Scenario S-001:** Given clean greenfield and existing brownfield repositories, when initialized in the selected mode, then only missing owned artifacts are created; rerun is idempotent.
 - **Scenario S-002:** Given a conflicting existing file or a dry run, when initialization is requested, then report planned writes/conflict without overwriting content.
+- **Scenario S-003:** Given a new project repository, when initialized, then install the versioned default label catalog at `.github/labels.json` without calling GitHub.
+- **Scenario S-004:** Given a valid repository-customized label catalog, when initialization is repeated, then preserve its overrides and custom labels while validating stable built-in IDs and meanings.
+- **Scenario S-005:** Given duplicate IDs or names, invalid color values, or a redefined built-in meaning, then reject the catalog with an actionable diagnostic and no write.
 
 ### REQ-CORE-002 — Foundation requirement
 

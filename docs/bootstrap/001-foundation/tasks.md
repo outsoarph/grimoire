@@ -1,17 +1,17 @@
 # Generated task review view
 
-Change: `chg-0bc4519c-198d-4cc9-b12d-fc49db98dbe5` · Revision 2
+Change: `chg-0bc4519c-198d-4cc9-b12d-fc49db98dbe5` · Revision 3
 
 > Derived from tasks.json. This view is not approval or execution authority; readiness is derived from validated scope, policy, approved refs and prerequisite evidence.
 
 ## T001 — Technology, provenance and bootstrap CI spike
 
-Evaluate TypeScript/Node.js versus Python in disposable prototypes; record a reviewed technology/packaging ADR and evidence, establish baseline validation CI and a trusted check registry before core development. No production runtime or unapproved network access.
+Evaluate TypeScript/Node.js versus Python in disposable prototypes; record a reviewed technology/packaging ADR and evidence, establish baseline validation CI and a trusted check registry before core development, and define the project-local Grimoire label catalog and repository override contract for T002. No production runtime or unapproved network access.
 
-- Requirements: REQ-PORT-001, REQ-CLI-001, REQ-CLI-002, REQ-QA-001, REQ-SEC-001
+- Requirements: REQ-PORT-001, REQ-CLI-001, REQ-CLI-002, REQ-QA-001, REQ-SEC-001, REQ-CORE-001
 - Dependencies: None
 - Risk: high
-- Write scope: `docs/decisions/**`, `fixtures/spike/**`, `docs/checks/**`, `.github/workflows/**`, `scripts/bootstrap/**`, `tests/bootstrap/**`
+- Write scope: `docs/decisions/**`, `docs/02-architecture.md`, `docs/03-technical-specification.md`, `docs/05-workflows.md`, `docs/bootstrap/001-foundation/proposal.md`, `docs/bootstrap/001-foundation/specs/core/delta.md`, `fixtures/spike/**`, `docs/checks/**`, `.github/workflows/**`, `scripts/bootstrap/**`, `tests/bootstrap/**`
 - Checks: doc-review, bootstrap-ci
 
 Acceptance:
@@ -21,15 +21,16 @@ Acceptance:
 - T001-AC-04: Run a new bootstrap validation workflow against synthetic artifacts; capture successful and intentionally failing check receipts, use pinned actions and read-only tokens, and have an administrator require the verified baseline check on main before T002 starts. (manual)
 - T001-AC-05: Define reviewed executable argv, timeouts and evidence for unit/contract/golden checks in the chosen stack; clarify runtime-smoke capability and check policy. Confirm actual source root and exact candidate write paths; reapprove affected scope/policy digest before T002 can start. (manual)
 - T001-AC-06: Run the standalone synthetic benchmark protocol where the fixture and evaluator are available; record actual setup/run limitations and any blocker. No claim of framework comparisons without measured evidence. (manual)
+- T001-AC-07: Define the default Grimoire label catalog, stable meanings for built-in labels and repository override rules in the reviewed specs. Keep labels as UI metadata with no approval or execution authority; defer GitHub issue tagging and provider-side label changes. (manual)
 
 ## T002 — Scaffold and diagnose a project
 
-Deliver local grim-init, grim-status and grim-doctor vertical slice with safe default config and validation. Use only the T001-approved toolchain, package manifests, paths and reviewed CI checks; do not initialize multiple competing stacks. Trusted workflow edits require explicit high-risk authorization and CI-policy review.
+Deliver local grim-init, grim-status and grim-doctor vertical slice with safe default config and validation, including a project-local default Grimoire label catalog and repository overrides. Use only the T001-approved toolchain, package manifests, paths and reviewed CI checks; do not initialize multiple competing stacks or apply labels to GitHub issues. Trusted workflow edits require explicit high-risk authorization and CI-policy review.
 
 - Requirements: REQ-CORE-001, REQ-CORE-002, REQ-CORE-008, REQ-CLI-001, REQ-CLI-002, REQ-SEC-001
 - Dependencies: T001
 - Risk: high
-- Write scope: `packages/cli/**`, `packages/core/**`, `templates/**`, `tests/scaffold/**`, `schemas/**`, `package.json`, `package-lock.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `tsconfig.json`, `tsconfig.base.json`, `pyproject.toml`, `uv.lock`, `requirements-dev.txt`, `.gitignore`, `tests/contract/**`, `.github/workflows/**`
+- Write scope: `packages/cli/**`, `packages/core/**`, `templates/**`, `tests/scaffold/**`, `schemas/**`, `package.json`, `package-lock.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `tsconfig.json`, `tsconfig.base.json`, `pyproject.toml`, `uv.lock`, `requirements-dev.txt`, `.gitignore`, `tests/contract/**`, `.github/workflows/**`, `.github/labels.json`
 - Checks: unit, contract
 
 Acceptance:
@@ -37,6 +38,7 @@ Acceptance:
 - T002-AC-02: Invalid root/path/schema are rejected; JSON output and exit codes conform. (automated)
 - T002-AC-03: Greenfield and brownfield fixtures validate mode behavior, conflict preservation, actionable unknown flags, machine-readable diagnostics and offline deterministic operations; the selected package manifests and lockfile are reviewed. (automated)
 - T002-AC-04: Before T002 starts, an authorized human explicitly approves its high-risk scope, including trusted workflow edits, at the reviewed base and scope/policy digest. Independently review any workflow changes against the trusted CI policy, including pinned actions, least-privilege permissions and required checks, before acceptance. (manual)
+- T002-AC-05: Scaffold the versioned default label catalog at .github/labels.json when absent; validate built-in semantic IDs, unique names, six-digit RGB colors and custom entries. Preserve valid repository overrides and custom labels on repeat init, honor dry-run without writes, and make no GitHub API calls or issue-label changes. (automated)
 
 ## T003 — Validate a complete draft change
 

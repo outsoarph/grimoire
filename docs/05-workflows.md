@@ -60,7 +60,7 @@ Archive appears last as the authoritative state after integration; the archive f
 
 Publish thin issues, not duplicate full specs. Issue body contains work key, task ID, parent link, approved commit permalink, requirements and exact execution scope, dependencies, appropriate acceptance/check refs. Do not paste secrets or private logs. Human comments are discussions; changing requirements triggers new revision and approval, then reconciliation.
 
-Recommended project states: Intake, Discovery, Spec review, Ready, In progress, Blocked, Automated review, Human testing, Accepted, Integrated. Use labels like grimoire, agent-ready, agent-blocked, needs-human only as UI indicators. Controller checks digest/deps/policy and ownership; an issue label alone never starts unapproved execution.
+Recommended project states: Intake, Discovery, Spec review, Ready, In progress, Blocked, Automated review, Human testing, Accepted, Integrated. The default Grimoire label catalog is `grimoire`, `zero-blockers`, `agent-ready`, `agent-blocked`, and `needs-human`, defined in the technical specification and distributed as `.github/labels.json`. Repositories may customize label names, colors, and descriptions while preserving built-in meanings. `zero-blockers` indicates that the task graph records no unresolved dependency blocker and does not imply ready state. Labels remain UI hints. An issue label alone never starts unapproved execution, and catalog configuration does not itself change GitHub issues.
 
 ## Workflow D — Asynchronous Codex engineering
 
