@@ -282,15 +282,20 @@ function scopePattern(scope: string): RegExp {
   for (let index = 0; index < scope.length; index++) {
     const char = scope[index];
     if (char === "*" && scope[index + 1] === "*") {
-      source += ".*";
-      index++;
+      if (scope[index + 2] === "/") {
+        source += "(?:.*/)?";
+        index += 2;
+      } else {
+        source += ".*";
+        index++;
+      }
     } else if (char === "*") {
       source += "[^/]*";
     } else {
       source += char.replace(/[|\\{}()[\]^$+?.]/g, "\\$&");
     }
   }
-  return new RegExp(source + "$");
+  return new RegExp(source + "$" );
 }
 
 function scopesOverlap(left: string, right: string): boolean {
