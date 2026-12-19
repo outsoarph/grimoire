@@ -10,7 +10,7 @@ const DIALECT = "https://json-schema.org/draft/2020-12/schema";
 const SUPPORTED_TYPES = new Set(["object", "array", "string", "integer", "number", "boolean"]);
 const SUPPORTED_KEYWORDS = new Set([
   "$schema", "$id", "title", "type", "properties", "required", "additionalProperties",
-  "const", "enum", "minLength", "pattern", "minimum", "minItems", "uniqueItems", "items",
+  "const", "enum", "minLength", "pattern", "minimum", "minItems", "uniqueItems", "items", "format",
 ]);
 
 function isObject(value: unknown): value is JsonObject {
@@ -55,6 +55,9 @@ function assertSchemaShape(value: unknown, path: string): asserts value is JsonO
     } catch {
       throw new SchemaDefinitionError(path + ".pattern is invalid.");
     }
+  }
+  if (value.format !== undefined && value.format !== "date-time") {
+    throw new SchemaDefinitionError(path + ".format uses an unsupported format.");
   }
   if (value.minLength !== undefined &&
       (typeof value.minLength !== "number" || !Number.isSafeInteger(value.minLength) || value.minLength < 0)) {
@@ -118,6 +121,11 @@ function validateValue(value: unknown, schema: JsonObject, path: string, issues:
     }
     if (typeof schema.pattern === "string" && !new RegExp(schema.pattern).test(value)) {
       issues.push(path + " does not match the required pattern.");
+    }
+    if (schema.format === "date-time" &&
+        (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(value) ||
+          !Number.isFinite(Date.parse(value)))) {
+      issues.push(path + " must be an ISO 8601 date-time.");
     }
   }
 
