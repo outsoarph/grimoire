@@ -70,12 +70,14 @@ test("grim-init creates a validated safe greenfield scaffold", t => {
 
   const labels = JSON.parse(readFileSync(join(root, ".github/labels.json"), "utf8"));
   assert.equal(labels.schemaVersion, 1);
-  assert.deepEqual(labels.labels.map((label: { id: string }) => label.id), [
-    "grimoire",
-    "zero-blockers",
-    "agent-ready",
-    "agent-blocked",
-    "needs-human",
+  assert.deepEqual(labels.labels.map((label: { id: string; name: string }) => [label.id, label.name]), [
+    ["grimoire", "📜 grimoire"],
+    ["zero-blockers", "✨ zero-blockers"],
+    ["overnight-ready", "🌙 overnight-ready"],
+    ["blocked", "🕸️ blocked"],
+    ["needs-decision", "🧭 needs-decision"],
+    ["security", "🛡️ security"],
+    ["agent-failed", "⚠️ agent-failed"],
   ]);
 });
 
@@ -106,12 +108,12 @@ test("repeat init validates and preserves label overrides and custom entries", t
   assert.equal(run("grim-init", ["--repo", root, "--mode", "greenfield"], root).status, 0);
   const labelsPath = join(root, ".github/labels.json");
   const catalog = JSON.parse(readFileSync(labelsPath, "utf8"));
-  catalog.labels[0].name = "managed-by-grimoire";
+  catalog.labels[0].name = "📜 managed by Grimoire";
   catalog.labels[0].color = "123ABC";
   catalog.labels[0].description = "Custom repository description.";
   catalog.labels.push({
     id: "team-release",
-    name: "team-release",
+    name: "🚀 team-release",
     color: "abcdef",
     description: "A team-defined release label.",
   });
@@ -149,9 +151,11 @@ test("grim-init rejects invalid label catalogs without changing the project", t 
   const labels = [
     { id: "grimoire", name: "duplicate", color: "7057ff", description: "Managed work." },
     { id: "zero-blockers", name: "duplicate", color: "2da44e", description: "No dependency blockers." },
-    { id: "agent-ready", name: "agent-ready", color: "0969da", description: "Ready hint." },
-    { id: "agent-blocked", name: "agent-blocked", color: "d1242f", description: "Blocked hint." },
-    { id: "needs-human", name: "needs-human", color: "bf8700", description: "Human input." },
+    { id: "overnight-ready", name: "🌙 overnight-ready", color: "0969da", description: "Overnight candidate." },
+    { id: "blocked", name: "🕸️ blocked", color: "d1242f", description: "A blocker prevents progress." },
+    { id: "needs-decision", name: "🧭 needs-decision", color: "bf8700", description: "A decision is needed." },
+    { id: "security", name: "🛡️ security", color: "8250df", description: "Security-sensitive work." },
+    { id: "agent-failed", name: "⚠️ agent-failed", color: "6e7781", description: "The agent hit a hard stop." },
   ];
   writeFileSync(labelsPath, JSON.stringify({
     schemaVersion: 1,
@@ -164,8 +168,8 @@ test("grim-init rejects invalid label catalogs without changing the project", t 
   assert.equal(output.code, "LABEL_CATALOG_INVALID");
   assert.equal(output.diagnostics.some(item => item.message.includes("duplicates another label name")), true);
 
-  labels[1]!.name = "zero-blockers";
-  labels[4]!.color = "invalid";
+  labels[1]!.name = "✨ zero-blockers";
+  labels[6]!.color = "invalid";
   writeFileSync(labelsPath, JSON.stringify({ schemaVersion: 1, labels }), "utf8");
   const invalidColor = json(run("grim-init", ["--repo", root, "--mode", "greenfield", "--json"], root));
   assert.equal(invalidColor.exitCode, 2);

@@ -39,7 +39,7 @@
         ],
         "additionalProperties": false
       },
-      "minItems": 5
+      "minItems": 7
     }
   },
   "required": [

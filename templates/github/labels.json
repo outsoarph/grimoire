@@ -3,33 +3,45 @@
   "labels": [
     {
       "id": "grimoire",
-      "name": "grimoire",
+      "name": "📜 grimoire",
       "color": "7057ff",
       "description": "Marks a work record managed through Grimoire."
     },
     {
       "id": "zero-blockers",
-      "name": "zero-blockers",
+      "name": "✨ zero-blockers",
       "color": "2da44e",
-      "description": "The validated task graph records no unresolved dependency blocker. This does not by itself mean the task is ready."
+      "description": "The validated task graph records no unresolved dependency blocker. This does not by itself mean the ticket is ready for overnight work."
     },
     {
-      "id": "agent-ready",
-      "name": "agent-ready",
+      "id": "overnight-ready",
+      "name": "🌙 overnight-ready",
       "color": "0969da",
-      "description": "A display hint that the task meets Grimoire's ready-state prerequisites. It does not authorize execution."
+      "description": "Candidate for the overnight queue when all four Zero-Blocker Ticket Contract checks pass and no exclusion label is present."
     },
     {
-      "id": "agent-blocked",
-      "name": "agent-blocked",
+      "id": "blocked",
+      "name": "🕸️ blocked",
       "color": "d1242f",
-      "description": "A display hint that a recorded blocker prevents progress."
+      "description": "A blocker prevents progress. Tickets with this label are excluded from overnight work."
     },
     {
-      "id": "needs-human",
-      "name": "needs-human",
+      "id": "needs-decision",
+      "name": "🧭 needs-decision",
       "color": "bf8700",
-      "description": "A human decision, review, or manual evidence is needed."
+      "description": "An unresolved product, design, or requirements decision is needed. Tickets with this label are excluded from overnight work."
+    },
+    {
+      "id": "security",
+      "name": "🛡️ security",
+      "color": "8250df",
+      "description": "Security-sensitive work. Tickets with this label are excluded from unattended overnight work."
+    },
+    {
+      "id": "agent-failed",
+      "name": "⚠️ agent-failed",
+      "color": "6e7781",
+      "description": "The agent hit a hard stop such as timeout, repeated verification failure, protected-path touch, or budget limit."
     }
   ]
 }

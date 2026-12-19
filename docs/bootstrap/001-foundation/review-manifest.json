@@ -3,8 +3,8 @@
   "purpose": "grimoire:bootstrap-review:v1",
   "baseCommit": "3874d70c9b23817731079027d122b88bf13a7f17",
   "changeId": "chg-0bc4519c-198d-4cc9-b12d-fc49db98dbe5",
-  "revision": 3,
-  "digest": "sha256:4259bfa99526c585c45cb22bc52964da5f5b5837b69d60e5edc4b63586983fdf",
+  "revision": 4,
+  "digest": "sha256:04c81341072f524c0eb2a1ffd07cac305261413c34f41b9cc855fa5800d0ddec",
   "paths": [
     {
       "path": "CONSTITUTION.md",
@@ -16,7 +16,7 @@
     },
     {
       "path": "docs/03-technical-specification.md",
-      "sha256": "76d43bcaae2829fa3fb0766b0b65b3f619532cf25478884ae3bdc6fa05997b03"
+      "sha256": "95bc16612b2e1307a5a565c57917a757494b470f1f65c528a747fb04d4851683"
     },
     {
       "path": "docs/04-command-registry.md",
@@ -24,7 +24,7 @@
     },
     {
       "path": "docs/05-workflows.md",
-      "sha256": "46aeb4e7ce0969dadb2addd8f6ac2458842db278f1ce253e0365035a9e065aa4"
+      "sha256": "7a2552de3826fb2a6133560935a8de6f05c7acfb19b0333fff236bd3d9bd25d6"
     },
     {
       "path": "docs/06-security-governance.md",
@@ -40,7 +40,7 @@
     },
     {
       "path": "docs/bootstrap/001-foundation/change.json",
-      "sha256": "9b9beeb50219954baad08c4234cdf53c4690b2de0ecd3a21a0df0fd5ff53ca56"
+      "sha256": "205cfc2bfd5761a9db8f23336ca7ed54b823286345378294202ed7dd2f703e5c"
     },
     {
       "path": "docs/bootstrap/001-foundation/check-contract.md",
@@ -56,7 +56,7 @@
     },
     {
       "path": "docs/bootstrap/001-foundation/proposal.md",
-      "sha256": "0d8ad0b4cdba8c21e07fff8fb1b8e406c82f58071ebf06bc2646994e3c085a6b"
+      "sha256": "11538f88ca971eca066dee2265f84f7fa204b53f926ef9789785e2883baa2eea"
     },
     {
       "path": "docs/bootstrap/001-foundation/specs/cli/delta.md",
@@ -64,7 +64,7 @@
     },
     {
       "path": "docs/bootstrap/001-foundation/specs/core/delta.md",
-      "sha256": "0bb63496349d317d9a4ac56a7ceb1c08a3b4880ef2d22e9db192d475de521d2b"
+      "sha256": "11b7249df0796c07b6f9a81e8a6b9c5d8de741da195113ba18d531ce4962dc47"
     },
     {
       "path": "docs/bootstrap/001-foundation/specs/execution/delta.md",
@@ -92,7 +92,7 @@
     },
     {
       "path": "docs/bootstrap/001-foundation/tasks.json",
-      "sha256": "3079c0f169516394280c425b437313225ddcd4e3e487aec53f2990c6fe0dc60e"
+      "sha256": "0e62829c08b178dfbc60824441100642b69b8c1b01e39377a9971f3c028b0df1"
     },
     {
       "path": "docs/decisions/ADR-0001-baseline.md",
@@ -125,6 +125,10 @@
     {
       "path": "schemas/task-graph.schema.json",
       "sha256": "9db09910f1900f9262f2532c2c8935d51fe3868681960ed6afa46fbe8dd70763"
+    },
+    {
+      "path": "templates/github/labels.json",
+      "sha256": "933bda469d94d410dca5191caa8a83fa43f9e60ae58b51ee0c72af6ede15c7bb"
     }
   ]
 }

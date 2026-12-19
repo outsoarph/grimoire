@@ -25,7 +25,7 @@ type LabelCatalogLoadResult = Exclude<LabelCatalogInspection, { status: "missing
 const FRAMEWORK_ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 const CATALOG_SCHEMA = join(FRAMEWORK_ROOT, "schemas", "label-catalog.schema.json");
 const CATALOG_TEMPLATE = join(FRAMEWORK_ROOT, "templates", "github", "labels.json");
-const BUILT_IN_IDS = ["grimoire", "zero-blockers", "agent-ready", "agent-blocked", "needs-human"] as const;
+const BUILT_IN_IDS = ["grimoire", "zero-blockers", "overnight-ready", "blocked", "needs-decision", "security", "agent-failed"] as const;
 
 function isMissing(error: unknown): boolean {
   return typeof error === "object" && error !== null &&

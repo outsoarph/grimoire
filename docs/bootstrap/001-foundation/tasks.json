@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "changeId": "chg-0bc4519c-198d-4cc9-b12d-fc49db98dbe5",
-  "revision": 3,
+  "revision": 4,
   "tasks": [
     {
       "id": "T001",
@@ -67,7 +67,7 @@
         },
         {
           "criterionId": "T001-AC-07",
-          "description": "Define the default Grimoire label catalog, stable meanings for built-in labels and repository override rules in the reviewed specs. Keep labels as UI metadata with no approval or execution authority; defer GitHub issue tagging and provider-side label changes.",
+          "description": "Define the default Grimoire label dictionary and emoji-prefixed display names, including zero-blockers, overnight-ready, needs-decision, blocked, security and agent-failed. Document the four-condition overnight ticket contract and exclusions. Keep the dictionary local metadata; defer issue tagging and queue execution.",
           "evidenceType": "manual"
         }
       ]
@@ -135,7 +135,7 @@
         },
         {
           "criterionId": "T002-AC-05",
-          "description": "Scaffold the versioned default label catalog at .github/labels.json when absent; validate built-in semantic IDs, unique names, six-digit RGB colors and custom entries. Preserve valid repository overrides and custom labels on repeat init, honor dry-run without writes, and make no GitHub API calls or issue-label changes.",
+          "description": "Scaffold the versioned default label catalog at .github/labels.json when absent; validate the built-in IDs and meanings for grimoire, zero-blockers, overnight-ready, blocked, needs-decision, security and agent-failed, unique Unicode names including emoji, six-digit RGB colors and custom entries. Preserve valid repository overrides on repeat init, honor dry-run without writes, and make no GitHub API calls or issue-label changes.",
           "evidenceType": "automated"
         }
       ]
