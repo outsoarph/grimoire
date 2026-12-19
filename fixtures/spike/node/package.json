@@ -1,0 +1,11 @@
+{
+  "name": "@outsoarph/grimoire-spike",
+  "version": "0.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "bin": { "grim-spike": "./grim-spike.ts" },
+  "files": ["grim-spike.ts"],
+  "engines": { "node": "24.24.0" },
+  "packageManager": "npm@11.21.3"
+}

@@ -1,0 +1,33 @@
+name: Bootstrap validation
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  bootstrap-ci:
+    name: bootstrap-ci
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check out evaluated commit
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Set up reviewed Node version
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24.24.0'
+          package-manager-cache: false
+          check-latest: false
+      - name: Record evaluated ref and runtime
+        run: |
+          git rev-parse HEAD
+          node --version
+      - name: Run bootstrap registry
+        run: node scripts/bootstrap/grim-check.ts bootstrap-ci
+      - name: Show positive and negative fixture receipts
+        run: node --test tests/bootstrap/bootstrap-contract.test.ts
