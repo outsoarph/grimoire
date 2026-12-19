@@ -64,7 +64,7 @@
     {
       "id": "T002",
       "title": "Scaffold and diagnose a project",
-      "objective": "Deliver local grim-init, grim-status and grim-doctor vertical slice with safe default config and validation. Use only the T001-approved toolchain, package manifests, paths and reviewed CI checks; do not initialize multiple competing stacks.",
+      "objective": "Deliver local grim-init, grim-status and grim-doctor vertical slice with safe default config and validation. Use only the T001-approved toolchain, package manifests, paths and reviewed CI checks; do not initialize multiple competing stacks. Trusted workflow edits require explicit high-risk authorization and CI-policy review.",
       "requirementIds": [
         "REQ-CORE-001",
         "REQ-CORE-002",
@@ -95,7 +95,7 @@
         "tests/contract/**",
         ".github/workflows/**"
       ],
-      "risk": "medium",
+      "risk": "high",
       "checks": [
         "unit",
         "contract"
@@ -115,6 +115,11 @@
           "criterionId": "T002-AC-03",
           "description": "Greenfield and brownfield fixtures validate mode behavior, conflict preservation, actionable unknown flags, machine-readable diagnostics and offline deterministic operations; the selected package manifests and lockfile are reviewed.",
           "evidenceType": "automated"
+        },
+        {
+          "criterionId": "T002-AC-04",
+          "description": "Before T002 starts, an authorized human explicitly approves its high-risk scope, including trusted workflow edits, at the reviewed base and scope/policy digest. Independently review any workflow changes against the trusted CI policy, including pinned actions, least-privilege permissions and required checks, before acceptance.",
+          "evidenceType": "manual"
         }
       ]
     },

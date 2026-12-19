@@ -8,17 +8,18 @@
 |---|---|
 | Draft proposal lacked real change manifest and explicit living baseline | Pinned `change.json`, declared empty verified behavior baseline, and included eight ADDED capability deltas. |
 | CI/checks first appeared too late or lacked trusted registry | T001 sets actual baseline CI and registry before T002; T009 extends existing CI; high-risk CI changes require human review. |
+| T002 included trusted workflow edits but was classified medium risk | Classify T002 as high risk and require explicit task authorization and independent CI-policy review for workflow changes. |
 | Stack and platform unresolved | Retain TypeScript/Node.js candidate and compare Python in evidence-backed spike; record ADR and refine exact write scope before T002. |
 | Task and acceptance scope insufficiently explicit | Preserve T001–T010 dependency order; clarify package manifests, tests, scope, risk and release blockers. |
 | Runtime smoke could be interpreted as optional despite release claim | Unavailable real runtime is explicit blocked/not-run evidence; no compatibility claim or mandatory-check waiver without revised approved scope. |
 
 ## Structural verification
 
-Executed during preparation: draft change and graph schemas validate (Draft 2020-12 with date-time format checking); all ten unique original task IDs retained, prerequisite graph is acyclic and ordered T001–T010; all 25 normative v0.1 IDs covered exactly once in eight capability deltas, each with scenarios, all tasks reference known IDs, all checks resolve to named proposed check contracts, all 33 acceptance IDs unique, and candidate paths are relative/non-traversing. Generated task review view matches task IDs and titles. These are structural checks, not executable security/approval enforcement, CI results or product tests.
+Executed during initial preparation: draft change and graph schemas validate (Draft 2020-12 with date-time format checking); all ten unique original task IDs retained, prerequisite graph is acyclic and ordered T001–T010; all 25 normative v0.1 IDs covered exactly once in eight capability deltas, each with scenarios, all tasks reference known IDs, all checks resolve to named proposed check contracts, all 33 then-existing acceptance IDs unique, and candidate paths are relative/non-traversing. Generated task review view matched task IDs and titles. These are structural checks, not executable security/approval enforcement, CI results or product tests.
 
 ## Bootstrap review fingerprint
 
-`sha256:0cf6c43a6f35b77ad8fa8496ddc6fbdec1d4e30ede64de4494cce80cb6982198`
+`sha256:702e202192cd0bccbb7628ad67338f25915a5d7ed51dab7c8b26ceaa3e9146d9`
 
 Computes SHA-256 of domain prefix `grimoire:bootstrap-review:v1`, one NUL byte, and UTF-8 canonical JSON array from [review-manifest.json](review-manifest.json)'s `paths` field (sorted by path, keys sorted, no whitespace, raw Unicode). Each per-file hash is SHA-256 of exact UTF-8 file bytes. Includes the normative revised change, deltas, plan, graph, relevant ratified constitution, design/technical/command/roadmap/security/ADR documents and draft schemas. Excludes generated `tasks.md`, review record and review manifest itself. This is a manual bootstrap review fingerprint, not the future Grimoire core's normative executable approval implementation. The protected GitHub merge establishes reviewed planning scope; separate task-specific gates remain mandatory. Any bound content change requires reevaluation and reapproval.
 
@@ -26,4 +27,4 @@ Computes SHA-256 of domain prefix `grimoire:bootstrap-review:v1`, one NUL byte, 
 
 - Owner acceptance of the foundation proposal, requirement deltas, task DAG and design constraints for v0.1 only.
 - Independent approving review and protected merge. Do not create implementation issues from an unmerged revision.
-- Approve high-risk task T001 separately before implementation; select tech/registry from actual spike evidence; explicitly review updated bound scope before T002.
+- Approve high-risk task T001 separately before implementation; select tech/registry from actual spike evidence; explicitly authorize high-risk T002 at the updated bound scope and independently review workflow changes against CI policy.

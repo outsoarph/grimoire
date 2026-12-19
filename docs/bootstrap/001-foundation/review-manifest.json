@@ -4,7 +4,7 @@
   "baseCommit": "3874d70c9b23817731079027d122b88bf13a7f17",
   "changeId": "chg-0bc4519c-198d-4cc9-b12d-fc49db98dbe5",
   "revision": 2,
-  "digest": "sha256:0cf6c43a6f35b77ad8fa8496ddc6fbdec1d4e30ede64de4494cce80cb6982198",
+  "digest": "sha256:702e202192cd0bccbb7628ad67338f25915a5d7ed51dab7c8b26ceaa3e9146d9",
   "paths": [
     {
       "path": "CONSTITUTION.md",
@@ -48,7 +48,7 @@
     },
     {
       "path": "docs/bootstrap/001-foundation/plan.md",
-      "sha256": "0f82c8c2761651e394721de9e0f04c621084087dd189ecc254fe0be47dacb87b"
+      "sha256": "6a328f5e7930555d5e6e6941ad8228b73311af20ed9ce0495dd9b109f05e7d94"
     },
     {
       "path": "docs/bootstrap/001-foundation/proposal.md",
@@ -88,7 +88,7 @@
     },
     {
       "path": "docs/bootstrap/001-foundation/tasks.json",
-      "sha256": "5b41da94eff214782db8e1743239741d60ce3014c0dbf140a3b304b04e88dbd4"
+      "sha256": "bcd95a6d4d136800537004613d7f3435974da04528860358077281971e1534ab"
     },
     {
       "path": "docs/decisions/ADR-0001-baseline.md",

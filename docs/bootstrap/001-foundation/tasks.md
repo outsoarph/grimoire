@@ -24,11 +24,11 @@ Acceptance:
 
 ## T002 — Scaffold and diagnose a project
 
-Deliver local grim-init, grim-status and grim-doctor vertical slice with safe default config and validation. Use only the T001-approved toolchain, package manifests, paths and reviewed CI checks; do not initialize multiple competing stacks.
+Deliver local grim-init, grim-status and grim-doctor vertical slice with safe default config and validation. Use only the T001-approved toolchain, package manifests, paths and reviewed CI checks; do not initialize multiple competing stacks. Trusted workflow edits require explicit high-risk authorization and CI-policy review.
 
 - Requirements: REQ-CORE-001, REQ-CORE-002, REQ-CORE-008, REQ-CLI-001, REQ-CLI-002, REQ-SEC-001
 - Dependencies: T001
-- Risk: medium
+- Risk: high
 - Write scope: `packages/cli/**`, `packages/core/**`, `templates/**`, `tests/scaffold/**`, `schemas/**`, `package.json`, `package-lock.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `tsconfig.json`, `tsconfig.base.json`, `pyproject.toml`, `uv.lock`, `requirements-dev.txt`, `.gitignore`, `tests/contract/**`, `.github/workflows/**`
 - Checks: unit, contract
 
@@ -36,6 +36,7 @@ Acceptance:
 - T002-AC-01: Repeat init preserves content and dry-run writes nothing. (automated)
 - T002-AC-02: Invalid root/path/schema are rejected; JSON output and exit codes conform. (automated)
 - T002-AC-03: Greenfield and brownfield fixtures validate mode behavior, conflict preservation, actionable unknown flags, machine-readable diagnostics and offline deterministic operations; the selected package manifests and lockfile are reviewed. (automated)
+- T002-AC-04: Before T002 starts, an authorized human explicitly approves its high-risk scope, including trusted workflow edits, at the reviewed base and scope/policy digest. Independently review any workflow changes against the trusted CI policy, including pinned actions, least-privilege permissions and required checks, before acceptance. (manual)
 
 ## T003 — Validate a complete draft change
 
