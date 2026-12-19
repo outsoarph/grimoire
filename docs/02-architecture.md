@@ -110,6 +110,8 @@ Initial implementation may collapse package boundaries into modules to keep the 
 ```text
 consumer/
 ├── AGENTS.md
+├── .github/
+│   └── labels.json          # Grimoire label catalog with repository overrides
 ├── .agents/skills/grim-*/SKILL.md  # target runtime skill layout if supported
 ├── .grimoire/
 │   ├── config.json

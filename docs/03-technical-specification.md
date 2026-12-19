@@ -21,7 +21,7 @@
 
 | ID | Target | Requirement / testable acceptance |
 |---|---|---|
-| REQ-CORE-001 | 0.1 | grim-init initializes selected greenfield/brownfield mode; rerun is idempotent, preserves user content, refuses overwriting conflicting artifacts; dry run changes nothing. |
+| REQ-CORE-001 | 0.1 | grim-init initializes selected greenfield/brownfield mode; rerun is idempotent, preserves user content, refuses overwriting conflicting artifacts; dry run changes nothing. It installs and validates the project-local Grimoire label catalog and repository overrides without remote provider calls. |
 | REQ-CORE-002 | 0.1 | Detect consumer root from current directory or --repo; resolve nested project paths, and reject unsafe paths and unsupported schemas. Local deterministic commands work offline. |
 | REQ-CORE-003 | 0.1 | Generate proposal, delta, design, plan and task graph through skills plus deterministic validation. The framework MUST distinguish incomplete draft from approved scope. |
 | REQ-CORE-004 | 0.1 | Inventory current specs by capability and requirement IDs; reject duplicate IDs, missing scenario references, malformed deltas or modifications/deletions of non-existent IDs. |
@@ -200,6 +200,20 @@ A receipt contains run handle, evaluated commit or immutable diff hash, status, 
 4. Work status/assignment is owned by tracker; definitions remain Git-owned. Detect graph additions, removed tasks and revisions; require approval before republishing new definitions. Never delete or silently close issues automatically on spec edit.
 5. Remote creation, updates or PR opening require exact repository, access, and authorized operation. Support --dry-run diff. Use provider capability detection, bounded backoff for rate limits, and record concise receipts.
 6. In V0.2, idempotent retries and reconciliation are target properties, not distributed exactly-once guarantees. V0.3 DB enforces unique keys and leases; GitHub cannot be treated as a transactional lease store.
+
+### Label catalog and repository overrides
+
+The v0.1 scaffold distributes a versioned default label catalog from `templates/github/labels.json` to `.github/labels.json` in each initialized project repository. The manifest uses `schemaVersion: 1` and a `labels` array of entries with a stable semantic `id`, provider-facing `name`, six-digit RGB `color` (without `#`), and `description`.
+
+| Semantic ID | Default name | Default color | Meaning |
+|---|---|---|---|
+| `grimoire` | `grimoire` | `7057ff` | Marks a work record managed through Grimoire. |
+| `zero-blockers` | `zero-blockers` | `2da44e` | The validated task graph records no unresolved dependency blocker. This does not by itself mean the task is ready. |
+| `agent-ready` | `agent-ready` | `0969da` | A display hint that the task meets Grimoire's ready-state prerequisites. It does not authorize execution. |
+| `agent-blocked` | `agent-blocked` | `d1242f` | A display hint that a recorded blocker prevents progress. |
+| `needs-human` | `needs-human` | `bf8700` | A human decision, review, or manual evidence is needed. |
+
+A repository may override the `name`, `color`, and `description` of a built-in semantic ID and add custom labels with unique IDs and names. Built-in IDs and their meanings remain reserved. `grim-init` creates the manifest when absent, validates an existing repository version, and preserves repository edits on repeat initialization. Invalid definitions fail with actionable diagnostics; dry-run performs no writes. The manifest is local configuration only. This foundation does not call GitHub, create or update issues, or apply labels. A later authorized GitHub integration may use the catalog as display metadata; labels alone never grant approval or dispatch authority.
 
 ## 3.8 Git isolation, review and archive
 

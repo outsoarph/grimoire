@@ -1,6 +1,6 @@
 # Proposed first change — Grimoire local foundation
 
-**Revision 2 · Awaiting owner-reviewed approval.** Change ID: `chg-0bc4519c-198d-4cc9-b12d-fc49db98dbe5`. Base and scope are bound by [change.json](change.json). This is a proposed engineering baseline, not shipped functionality or permission to execute agents.
+**Revision 3 · Awaiting owner-reviewed approval.** Change ID: `chg-0bc4519c-198d-4cc9-b12d-fc49db98dbe5`. Base and scope are bound by [change.json](change.json). This is a proposed engineering baseline, not shipped functionality or permission to execute agents.
 
 ## Objective
 
@@ -8,14 +8,14 @@ Ship a verified local-first Grimoire v0.1 foundation: deterministic artifacts an
 
 ## In scope
 
-- T001 technology/distribution, provenance, trusted-check registry and bootstrap CI spike. TypeScript/Node.js is the candidate, not a final choice; evaluate Python and record the evidence-based decision. The maintainer reviews and activates the verified required check before T002.
-- Core schema validation, project scaffold, change and living-spec inventory, delta/digest/task graph, and grim-* skills.
+- T001 technology/distribution, provenance, trusted-check registry and bootstrap CI spike. TypeScript/Node.js is the candidate, not a final choice; evaluate Python and record the evidence-based decision. T001 also defines the default project-local Grimoire label catalog and repository override contract. The maintainer reviews and activates the verified required check before T002.
+- Core schema validation, project scaffold, change and living-spec inventory, delta/digest/task graph, project-local default label catalog and repository overrides, and grim-* skills. Issue tagging and provider-side label changes remain deferred.
 - Local approval gates, isolated pinned worktrees and bounded fake-first runtime; independent verification, archive planning and golden fixture.
 - Documentation, package build/release readiness, tests and review of configured actual Codex support. Publishing tags or packages is separate authorization.
 
 ## Out of scope
 
-Persistent cloud controller, GitHub remote automation, multiple runtime adapters, dashboard, paid hosted product, cross-repo stores, real production access and auto-merge/deploy. No remote automation is implied by human-authored GitHub tracking issues.
+Persistent cloud controller, GitHub remote automation, multiple runtime adapters, dashboard, paid hosted product, cross-repo stores, real production access and auto-merge/deploy. T002 creates local label configuration only. Creating or updating GitHub labels/issues and applying labels to issues are deferred to later GitHub work-management scope.
 
 ## Acceptance and gates
 
