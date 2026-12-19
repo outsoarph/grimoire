@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "labels": [
+    {
+      "id": "grimoire",
+      "name": "📜 grimoire",
+      "color": "7057ff",
+      "description": "Marks a work record managed through Grimoire."
+    },
+    {
+      "id": "zero-blockers",
+      "name": "✨ zero-blockers",
+      "color": "2da44e",
+      "description": "The validated task graph records no unresolved dependency blocker. This does not by itself mean the ticket is ready for overnight work."
+    },
+    {
+      "id": "overnight-ready",
+      "name": "🌙 overnight-ready",
+      "color": "0969da",
+      "description": "Candidate for the overnight queue when all four Zero-Blocker Ticket Contract checks pass and no exclusion label is present."
+    },
+    {
+      "id": "blocked",
+      "name": "🕸️ blocked",
+      "color": "d1242f",
+      "description": "A blocker prevents progress. Tickets with this label are excluded from overnight work."
+    },
+    {
+      "id": "needs-decision",
+      "name": "🧭 needs-decision",
+      "color": "bf8700",
+      "description": "An unresolved product, design, or requirements decision is needed. Tickets with this label are excluded from overnight work."
+    },
+    {
+      "id": "security",
+      "name": "🛡️ security",
+      "color": "8250df",
+      "description": "Security-sensitive work. Tickets with this label are excluded from unattended overnight work."
+    },
+    {
+      "id": "agent-failed",
+      "name": "⚠️ agent-failed",
+      "color": "6e7781",
+      "description": "The agent hit a hard stop such as timeout, repeated verification failure, protected-path touch, or budget limit."
+    }
+  ]
+}
