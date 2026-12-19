@@ -10,7 +10,8 @@ const DIALECT = "https://json-schema.org/draft/2020-12/schema";
 const SUPPORTED_TYPES = new Set(["object", "array", "string", "integer", "number", "boolean"]);
 const SUPPORTED_KEYWORDS = new Set([
   "$schema", "$id", "title", "type", "properties", "required", "additionalProperties",
-  "const", "enum", "minLength", "pattern", "minimum", "minItems", "uniqueItems", "items",
+  "const", "enum", "minLength", "pattern", "minimum", "minItems", "uniqueItems", "items", "format",
+  "if", "then", "else",
 ]);
 
 function isObject(value: unknown): value is JsonObject {
@@ -56,6 +57,9 @@ function assertSchemaShape(value: unknown, path: string): asserts value is JsonO
       throw new SchemaDefinitionError(path + ".pattern is invalid.");
     }
   }
+  if (value.format !== undefined && value.format !== "date-time") {
+    throw new SchemaDefinitionError(path + ".format uses an unsupported format.");
+  }
   if (value.minLength !== undefined &&
       (typeof value.minLength !== "number" || !Number.isSafeInteger(value.minLength) || value.minLength < 0)) {
     throw new SchemaDefinitionError(path + ".minLength must be a nonnegative integer.");
@@ -78,6 +82,9 @@ function assertSchemaShape(value: unknown, path: string): asserts value is JsonO
       assertSchemaShape(child, path + ".properties." + key);
     }
   }
+  for (const keyword of ["if", "then", "else"] as const) {
+    if (value[keyword] !== undefined) assertSchemaShape(value[keyword], path + "." + keyword);
+  }
   if (value.items !== undefined) assertSchemaShape(value.items, path + ".items");
   if (value.additionalProperties !== undefined &&
       typeof value.additionalProperties !== "boolean") {
@@ -97,6 +104,24 @@ function matchesType(value: unknown, type: string): boolean {
   }
 }
 
+function isDateTime(value: string): boolean {
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(Z|([+-])(\d{2}):(\d{2}))$/.exec(value);
+  if (!match) return false;
+  const [, yearText, monthText, dayText, hourText, minuteText, secondText, , , offsetHourText, offsetMinuteText] = match;
+  const year = Number(yearText);
+  const month = Number(monthText);
+  const day = Number(dayText);
+  const hour = Number(hourText);
+  const minute = Number(minuteText);
+  const second = Number(secondText);
+  const leapYear = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  const monthDays = [31, leapYear ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  if (month < 1 || month > 12 || day < 1 || day > monthDays[month - 1] ||
+      hour > 23 || minute > 59 || second > 59) return false;
+  if (offsetHourText !== undefined && (Number(offsetHourText) > 23 || Number(offsetMinuteText) > 59)) return false;
+  return true;
+}
+
 function validateValue(value: unknown, schema: JsonObject, path: string, issues: string[]): void {
   if (issues.length >= 50) return;
 
@@ -112,12 +137,22 @@ function validateValue(value: unknown, schema: JsonObject, path: string, issues:
     issues.push(path + " is not an allowed value.");
   }
 
+  if (isObject(schema.if)) {
+    const conditionIssues: string[] = [];
+    validateValue(value, schema.if, path, conditionIssues);
+    const branch = conditionIssues.length === 0 ? schema.then : schema.else;
+    if (isObject(branch)) validateValue(value, branch, path, issues);
+  }
+
   if (typeof value === "string") {
     if (typeof schema.minLength === "number" && Array.from(value).length < schema.minLength) {
       issues.push(path + " is shorter than the minimum length.");
     }
     if (typeof schema.pattern === "string" && !new RegExp(schema.pattern).test(value)) {
       issues.push(path + " does not match the required pattern.");
+    }
+    if (schema.format === "date-time" && !isDateTime(value)) {
+      issues.push(path + " must be an ISO 8601 date-time.");
     }
   }
 
