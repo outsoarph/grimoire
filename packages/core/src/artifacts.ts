@@ -67,7 +67,7 @@ function validateSchema(value: unknown, schema: unknown, label: string): void {
 }
 
 function safeRelativePath(value: string, label: string): string {
-  if (value.includes("\\") || isAbsolute(value) || /^[A-Za-z]:/.test(value)) {
+  if (typeof value !== "string" || value === "" || value.includes("\\") || isAbsolute(value) || /^[A-Za-z]:/.test(value)) {
     throw new ArtifactValidationError(label + " must be a repository-relative POSIX path.");
   }
   const parts = value.split("/");
@@ -75,6 +75,11 @@ function safeRelativePath(value: string, label: string): string {
     throw new ArtifactValidationError(label + " contains an unsafe path segment.");
   }
   return value;
+}
+
+function safePathList(value: unknown, label: string): string[] {
+  if (!Array.isArray(value)) throw new ArtifactValidationError(label + " must be an array of paths.");
+  return value.map(path => safeRelativePath(path as string, label));
 }
 
 function readProjectFile(root: string, path: string): Buffer {
@@ -320,6 +325,7 @@ export function validateTaskGraph(
   rawGraph: unknown,
   inventory: RequirementInventory,
   registeredCheckIds: ReadonlySet<string>,
+  proposalMarkdown: string,
 ): Readonly<{ tasks: readonly Task[]; order: readonly string[] }> {
   const change = object(rawChange, "change");
   const graph = object(rawGraph, "task graph");
@@ -332,16 +338,15 @@ export function validateTaskGraph(
     const task = object(item, "task graph.tasks[" + index + "]");
     return task as unknown as Task;
   });
+  const disposition = parseProposalDisposition(proposalMarkdown);
   if (tasks.length === 0) {
-    const disposition = change.disposition;
-    const reason = change.dispositionReason;
-    const validSpike = change.kind === "spike" && disposition === "no-implementation";
-    const validCancellation = disposition === "canceled";
-    if ((!validSpike && !validCancellation) || typeof reason !== "string" || reason.trim() === "") {
+    const validSpike = change.kind === "spike" && disposition?.status === "no-implementation";
+    const validCancellation = disposition?.status === "canceled";
+    if (!validSpike && !validCancellation) {
       throw new ArtifactValidationError("An empty task graph requires a documented no-implementation spike or canceled draft.");
     }
-  } else if (change.disposition === "no-implementation" || change.disposition === "canceled" || change.dispositionReason !== undefined) {
-    throw new ArtifactValidationError("A no-implementation or canceled disposition must not include implementation tasks.");
+  } else if (disposition) {
+    throw new ArtifactValidationError("A no-implementation or canceled draft must not include implementation tasks.");
   }
   const byId = new Map<string, Task>();
   const acceptance = new Set<string>();
@@ -403,6 +408,21 @@ export function validateTaskGraph(
     }
   }
   return { tasks: [...tasks].sort((a, b) => a.id.localeCompare(b.id)), order };
+}
+
+function parseProposalDisposition(markdown: string): Readonly<{ status: "no-implementation" | "canceled"; reason: string }> | undefined {
+  const sections = [...markdown.matchAll(/^##\s+Disposition\s*$/gm)];
+  if (sections.length > 1) throw new ArtifactValidationError("Proposal contains duplicate Disposition sections.");
+  if (sections.length === 0) return undefined;
+  const start = sections[0].index! + sections[0][0].length;
+  const next = markdown.slice(start).search(/^##\s+/m);
+  const body = markdown.slice(start, next < 0 ? markdown.length : start + next);
+  const statusMatches = [...body.matchAll(/^\s*-\s+\*\*Status:\*\*\s*(no-implementation|canceled)\s*$/gm)];
+  const reasonMatches = [...body.matchAll(/^\s*-\s+\*\*Reason:\*\*\s*(.+?)\s*$/gm)];
+  if (statusMatches.length !== 1 || reasonMatches.length !== 1 || !reasonMatches[0][1].trim()) {
+    throw new ArtifactValidationError("Proposal Disposition must include one supported Status and a nonempty Reason.");
+  }
+  return { status: statusMatches[0][1] as "no-implementation" | "canceled", reason: reasonMatches[0][1].trim() };
 }
 
 export function generateTaskView(change: JsonObject, tasks: readonly Task[], order: readonly string[]): string {
@@ -473,7 +493,12 @@ export type ChangeBundlePaths = Readonly<{
   design: string;
   plan: string;
   deltas: readonly string[];
-  policyFiles: readonly string[];
+  approvalInputs: Readonly<{
+    constitution: string;
+    standards: readonly string[];
+    policies: readonly string[];
+    configs: readonly string[];
+  }>;
   /** IDs from the trusted check registry, never derived from task data. */
   registeredCheckIds: ReadonlySet<string>;
 }>;
@@ -485,21 +510,30 @@ export function loadChange(root: string, paths: ChangeBundlePaths): ValidatedCha
   const graphPath = safeRelativePath(paths.taskGraph, "task graph path");
   const designPath = safeRelativePath(paths.design, "design path");
   const planPath = safeRelativePath(paths.plan, "plan path");
-  const deltaPaths = paths.deltas.map(path => safeRelativePath(path, "delta path"));
-  const policyPaths = paths.policyFiles.map(path => safeRelativePath(path, "policy path"));
-  if (policyPaths.length === 0) throw new ArtifactValidationError("At least one selected policy or standard file must be bound.");
+  const deltaPaths = safePathList(paths.deltas, "delta path");
+  if (!paths.approvalInputs || typeof paths.approvalInputs !== "object" || Array.isArray(paths.approvalInputs)) {
+    throw new ArtifactValidationError("Selected approval inputs must be supplied explicitly.");
+  }
+  const constitutionPath = safeRelativePath(paths.approvalInputs.constitution, "constitution path");
+  const standardPaths = safePathList(paths.approvalInputs.standards, "standard path");
+  const policyPaths = safePathList(paths.approvalInputs.policies, "policy path");
+  const configPaths = safePathList(paths.approvalInputs.configs, "config path");
+  if (standardPaths.length === 0 || policyPaths.length === 0 || configPaths.length === 0) {
+    throw new ArtifactValidationError("At least one selected standard, policy, and config file must be approval-bound.");
+  }
   if (!paths.registeredCheckIds || typeof paths.registeredCheckIds.has !== "function") {
     throw new ArtifactValidationError("A trusted check registry must be supplied to validate the task graph.");
   }
   const change = object(readJson(root, changePath), "change manifest");
   const graph = object(readJson(root, graphPath), "task graph");
+  const proposal = readProjectFile(root, proposalPath).toString("utf8");
   const baseline = readProjectFile(root, baselinePath).toString("utf8");
   const deltas = deltaPaths.map(path => ({ path, markdown: readProjectFile(root, path).toString("utf8") }));
   const requirements = buildRequirementInventory(baseline, deltas);
-  const validated = validateTaskGraph(change, graph, requirements, paths.registeredCheckIds);
-  const normativeFiles = [changePath, proposalPath, baselinePath, graphPath, designPath, planPath, ...deltaPaths, ...policyPaths];
-  if (normativeFiles.some(isGeneratedPath)) throw new ArtifactValidationError("Generated views and run metadata cannot be approval-bound inputs.");
-  if (new Set(normativeFiles).size !== normativeFiles.length) throw new ArtifactValidationError("Approval-bound input paths contain duplicates or collisions.");
-  const digest = computeChangeDigest(root, normativeFiles);
-  return { change, tasks: validated.tasks, taskOrder: validated.order, requirements, digest, boundFiles: [...normativeFiles].sort() };
+  const validated = validateTaskGraph(change, graph, requirements, paths.registeredCheckIds, proposal);
+  const boundPaths = [changePath, proposalPath, baselinePath, graphPath, designPath, planPath, ...deltaPaths, constitutionPath, ...standardPaths, ...policyPaths, ...configPaths];
+  if (boundPaths.some(isGeneratedPath)) throw new ArtifactValidationError("Generated views and run metadata cannot be approval-bound inputs.");
+  if (new Set(boundPaths).size !== boundPaths.length) throw new ArtifactValidationError("Approval-bound input paths contain duplicates or collisions.");
+  const digest = computeChangeDigest(root, boundPaths);
+  return { change, tasks: validated.tasks, taskOrder: validated.order, requirements, digest, boundFiles: [...boundPaths].sort() };
 }

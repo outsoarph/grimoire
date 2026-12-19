@@ -88,14 +88,6 @@
       },
       "minItems": 0,
       "uniqueItems": true
-    },
-    "disposition": {
-      "type": "string",
-      "enum": ["no-implementation", "canceled"]
-    },
-    "dispositionReason": {
-      "type": "string",
-      "minLength": 1
     }
   },
   "required": [

@@ -24,7 +24,12 @@ const paths = {
   design: fixture + "/design.md",
   plan: fixture + "/plan.md",
   deltas: [fixture + "/specs/core/delta.md"],
-  policyFiles: [fixture + "/policy.md"],
+  approvalInputs: {
+    constitution: fixture + "/constitution.md",
+    standards: [fixture + "/standard.md"],
+    policies: [fixture + "/policy.md"],
+    configs: [fixture + "/config.json"],
+  },
   registeredCheckIds: new Set(["unit", "contract"]),
 };
 
@@ -92,37 +97,38 @@ test("removal and replacement require existing baseline IDs and preserve unrelat
 test("unknown requirement refs, missing deps, cycles, and unordered overlapping scopes fail", () => {
   const change = JSON.parse(readFileSync(join(root, paths.change), "utf8")) as unknown;
   const graph = JSON.parse(readFileSync(join(root, paths.taskGraph), "utf8")) as Record<string, unknown>;
+  const proposal = readFileSync(join(root, paths.proposal), "utf8");
   const inventory = buildRequirementInventory(readFileSync(join(root, paths.baseline), "utf8"), [
     { path: paths.deltas[0], markdown: readFileSync(join(root, paths.deltas[0]), "utf8") },
   ]);
 
   const withUnknownRef = structuredClone(graph) as typeof graph;
   ((withUnknownRef.tasks as Array<Record<string, unknown>>)[0].requirementIds as string[]).push("REQ-CORE-999");
-  assert.throws(() => validateTaskGraph(change, withUnknownRef, inventory, paths.registeredCheckIds), /unknown requirement/);
+  assert.throws(() => validateTaskGraph(change, withUnknownRef, inventory, paths.registeredCheckIds, proposal), /unknown requirement/);
 
   const missingDep = structuredClone(graph) as typeof graph;
   ((missingDep.tasks as Array<Record<string, unknown>>)[1].dependsOn as string[])[0] = "T009";
-  assert.throws(() => validateTaskGraph(change, missingDep, inventory, paths.registeredCheckIds), /unknown task/);
+  assert.throws(() => validateTaskGraph(change, missingDep, inventory, paths.registeredCheckIds, proposal), /unknown task/);
 
   const cycle = structuredClone(graph) as typeof graph;
   ((cycle.tasks as Array<Record<string, unknown>>)[0].dependsOn as string[]).push("T002");
-  assert.throws(() => validateTaskGraph(change, cycle, inventory, paths.registeredCheckIds), /cycle/);
+  assert.throws(() => validateTaskGraph(change, cycle, inventory, paths.registeredCheckIds, proposal), /cycle/);
 
   const overlap = structuredClone(graph) as typeof graph;
   ((overlap.tasks as Array<Record<string, unknown>>)[1].dependsOn as string[]).length = 0;
   ((overlap.tasks as Array<Record<string, unknown>>)[1].writePaths as string[])[0] = "src/first/file.ts";
-  assert.throws(() => validateTaskGraph(change, overlap, inventory, paths.registeredCheckIds), /overlapping unordered write scopes/);
+  assert.throws(() => validateTaskGraph(change, overlap, inventory, paths.registeredCheckIds, proposal), /overlapping unordered write scopes/);
 
   const exactPaths = structuredClone(graph) as typeof graph;
   const exactTasks = exactPaths.tasks as Array<Record<string, unknown>>;
   exactTasks[0].writePaths = ["src/foo"];
   exactTasks[1].dependsOn = [];
   exactTasks[1].writePaths = ["src/foo/bar"];
-  assert.deepEqual(validateTaskGraph(change, exactPaths, inventory, paths.registeredCheckIds).order, ["T001", "T002"]);
+  assert.deepEqual(validateTaskGraph(change, exactPaths, inventory, paths.registeredCheckIds, proposal).order, ["T001", "T002"]);
 
   const unknownCheck = structuredClone(graph) as typeof graph;
   ((unknownCheck.tasks as Array<Record<string, unknown>>)[0].checks as string[])[0] = "curl";
-  assert.throws(() => validateTaskGraph(change, unknownCheck, inventory, paths.registeredCheckIds), /unregistered check/);
+  assert.throws(() => validateTaskGraph(change, unknownCheck, inventory, paths.registeredCheckIds, proposal), /unregistered check/);
 });
 
 test("empty graphs need a documented no-implementation spike or canceled disposition", () => {
@@ -130,11 +136,13 @@ test("empty graphs need a documented no-implementation spike or canceled disposi
   const graph = JSON.parse(readFileSync(join(root, paths.taskGraph), "utf8")) as Record<string, unknown>;
   graph.tasks = [];
   const inventory = new Map();
-  assert.throws(() => validateTaskGraph(change, graph, inventory, paths.registeredCheckIds), /empty task graph requires/);
-  const spike = { ...change, kind: "spike", disposition: "no-implementation", dispositionReason: "Research only; no code change planned." };
-  assert.deepEqual(validateTaskGraph(spike, graph, inventory, paths.registeredCheckIds).order, []);
-  const canceled = { ...change, disposition: "canceled", dispositionReason: "Owner canceled the draft." };
-  assert.deepEqual(validateTaskGraph(canceled, graph, inventory, paths.registeredCheckIds).order, []);
+  const emptyProposal = "# Proposal\n";
+  assert.throws(() => validateTaskGraph(change, graph, inventory, paths.registeredCheckIds, emptyProposal), /empty task graph requires/);
+  const spike = { ...change, kind: "spike" };
+  const noImplementation = "# Proposal\n\n## Disposition\n- **Status:** no-implementation\n- **Reason:** Research only; no code change planned.\n";
+  assert.deepEqual(validateTaskGraph(spike, graph, inventory, paths.registeredCheckIds, noImplementation).order, []);
+  const canceled = "# Proposal\n\n## Disposition\n- **Status:** canceled\n- **Reason:** Owner canceled the draft.\n";
+  assert.deepEqual(validateTaskGraph(change, graph, inventory, paths.registeredCheckIds, canceled).order, []);
 });
 
 test("loader always binds required proposal, design, plan, graph, delta, baseline and policy inputs", () => {
@@ -149,19 +157,26 @@ test("loader always binds required proposal, design, plan, graph, delta, baselin
       design: "design.md",
       plan: "plan.md",
       deltas: ["specs/core/delta.md"],
-      policyFiles: ["policy.md"],
+      approvalInputs: {
+        constitution: "constitution.md",
+        standards: ["standard.md"],
+        policies: ["policy.md"],
+        configs: ["config.json"],
+      },
       registeredCheckIds: paths.registeredCheckIds,
     };
     const loaded = loadChange(temp, input);
-    assert.deepEqual(loaded.boundFiles, ["baseline.md", "change.json", "design.md", "plan.md", "policy.md", "proposal.md", "specs/core/delta.md", "tasks.json"]);
+    assert.deepEqual(loaded.boundFiles, ["baseline.md", "change.json", "config.json", "constitution.md", "design.md", "plan.md", "policy.md", "proposal.md", "specs/core/delta.md", "standard.md", "tasks.json"]);
     const originalDigest = loaded.digest;
     writeFileSync(join(temp, "tasks.md"), "generated view changed\n");
     assert.equal(loadChange(temp, input).digest, originalDigest);
-    writeFileSync(join(temp, "proposal.md"), "# A different proposal\n");
-    assert.notEqual(loadChange(temp, input).digest, originalDigest);
-    writeFileSync(join(temp, "policy.md"), "# A different policy\n");
-    assert.notEqual(loadChange(temp, input).digest, originalDigest);
-    assert.throws(() => loadChange(temp, { ...input, policyFiles: ["tasks.md"] }), /Generated views and run metadata/);
+    for (const path of ["proposal.md", "design.md", "plan.md", "constitution.md", "standard.md", "policy.md", "config.json"]) {
+      const original = readFileSync(join(temp, path));
+      writeFileSync(join(temp, path), "# Changed approval input\n");
+      assert.notEqual(loadChange(temp, input).digest, originalDigest, path + " must affect the digest");
+      writeFileSync(join(temp, path), original);
+    }
+    assert.throws(() => loadChange(temp, { ...input, approvalInputs: { ...input.approvalInputs, policies: ["tasks.md"] } }), /Generated views and run metadata/);
   } finally {
     rmSync(temp, { recursive: true, force: true });
   }
