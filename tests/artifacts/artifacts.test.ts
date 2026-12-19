@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync, cpSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync, cpSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
+import { validateAgainstSchema } from "../../packages/core/src/schema.ts";
 import {
   ArtifactValidationError,
   buildRequirementInventory,
@@ -18,7 +20,12 @@ const paths = {
   change: fixture + "/change.json",
   baseline: fixture + "/baseline.md",
   taskGraph: fixture + "/tasks.json",
+  proposal: fixture + "/proposal.md",
+  design: fixture + "/design.md",
+  plan: fixture + "/plan.md",
   deltas: [fixture + "/specs/core/delta.md"],
+  policyFiles: [fixture + "/policy.md"],
+  registeredCheckIds: new Set(["unit", "contract"]),
 };
 
 test("valid draft change loads with deterministic digest and prerequisite-first order", () => {
@@ -42,6 +49,12 @@ test("task view and run metadata are outside the normative digest", () => {
     };
     const bound = [scoped.change, scoped.baseline, scoped.taskGraph, ...scoped.deltas, "tasks.md", "runs/active.json"];
     const before = computeChangeDigest(temp, bound);
+    const fileHash = createHash("sha256").update(readFileSync(join(temp, "change.json"))).digest("hex");
+    const manifestHash = createHash("sha256")
+      .update("grimoire:change-approval:v1\0", "utf8")
+      .update(JSON.stringify({ files: [{ path: "change.json", sha256: fileHash }] }), "utf8")
+      .digest("hex");
+    assert.equal(computeChangeDigest(temp, ["change.json"]), "sha256:" + manifestHash);
     writeFileSync(join(temp, "tasks.md"), "generated view changed\n");
     writeFileSync(join(temp, "run.json"), "{}\n");
     assert.equal(computeChangeDigest(temp, bound), before);
@@ -68,8 +81,9 @@ test("removal and replacement require existing baseline IDs and preserve unrelat
   const inventory = buildRequirementInventory(baseline, [{ path: "delta.md", markdown: modified }]);
   assert.equal(inventory.get("REQ-CORE-001")?.title, "Replaced");
   assert.equal(inventory.get("REQ-CORE-002")?.title, "Preserve me");
-  assert.throws(() => buildRequirementInventory(baseline, [{ path: "bad.md", markdown: "## REMOVED Requirements\n\n### REQ-CORE-099 — Unknown\n\n" }]), /cannot remove unknown requirement/);
-  const removal = "## REMOVED Requirements\n\n### REQ-CORE-001 — Existing\n\nNo longer supported.\n";
+  const unknownRemoval = "## REMOVED Requirements\n\n### REQ-CORE-099 — Unknown\n\n- **Reason:** Remove the unknown record.\n- **Expected old spec digest:** sha256:" + "a".repeat(64) + "\n- **Migration/compatibility disposition:** No migration is required.\n";
+  assert.throws(() => buildRequirementInventory(baseline, [{ path: "bad.md", markdown: unknownRemoval }]), /cannot remove unknown requirement/);
+  const removal = "## REMOVED Requirements\n\n### REQ-CORE-001 — Existing\n\n- **Reason:** The behavior is obsolete.\n- **Expected old spec digest:** sha256:" + "b".repeat(64) + "\n- **Migration/compatibility disposition:** Existing consumers remain supported.\n";
   const afterRemoval = buildRequirementInventory(baseline, [{ path: "remove.md", markdown: removal }]);
   assert.equal(afterRemoval.has("REQ-CORE-001"), false);
   assert.equal(afterRemoval.has("REQ-CORE-002"), true);
@@ -84,18 +98,86 @@ test("unknown requirement refs, missing deps, cycles, and unordered overlapping 
 
   const withUnknownRef = structuredClone(graph) as typeof graph;
   ((withUnknownRef.tasks as Array<Record<string, unknown>>)[0].requirementIds as string[]).push("REQ-CORE-999");
-  assert.throws(() => validateTaskGraph(change, withUnknownRef, inventory), /unknown requirement/);
+  assert.throws(() => validateTaskGraph(change, withUnknownRef, inventory, paths.registeredCheckIds), /unknown requirement/);
 
   const missingDep = structuredClone(graph) as typeof graph;
   ((missingDep.tasks as Array<Record<string, unknown>>)[1].dependsOn as string[])[0] = "T009";
-  assert.throws(() => validateTaskGraph(change, missingDep, inventory), /unknown task/);
+  assert.throws(() => validateTaskGraph(change, missingDep, inventory, paths.registeredCheckIds), /unknown task/);
 
   const cycle = structuredClone(graph) as typeof graph;
   ((cycle.tasks as Array<Record<string, unknown>>)[0].dependsOn as string[]).push("T002");
-  assert.throws(() => validateTaskGraph(change, cycle, inventory), /cycle/);
+  assert.throws(() => validateTaskGraph(change, cycle, inventory, paths.registeredCheckIds), /cycle/);
 
   const overlap = structuredClone(graph) as typeof graph;
   ((overlap.tasks as Array<Record<string, unknown>>)[1].dependsOn as string[]).length = 0;
   ((overlap.tasks as Array<Record<string, unknown>>)[1].writePaths as string[])[0] = "src/first/file.ts";
-  assert.throws(() => validateTaskGraph(change, overlap, inventory), /overlapping unordered write scopes/);
+  assert.throws(() => validateTaskGraph(change, overlap, inventory, paths.registeredCheckIds), /overlapping unordered write scopes/);
+
+  const exactPaths = structuredClone(graph) as typeof graph;
+  const exactTasks = exactPaths.tasks as Array<Record<string, unknown>>;
+  exactTasks[0].writePaths = ["src/foo"];
+  exactTasks[1].dependsOn = [];
+  exactTasks[1].writePaths = ["src/foo/bar"];
+  assert.deepEqual(validateTaskGraph(change, exactPaths, inventory, paths.registeredCheckIds).order, ["T001", "T002"]);
+
+  const unknownCheck = structuredClone(graph) as typeof graph;
+  ((unknownCheck.tasks as Array<Record<string, unknown>>)[0].checks as string[])[0] = "curl";
+  assert.throws(() => validateTaskGraph(change, unknownCheck, inventory, paths.registeredCheckIds), /unregistered check/);
+});
+
+test("empty graphs need a documented no-implementation spike or canceled disposition", () => {
+  const change = JSON.parse(readFileSync(join(root, paths.change), "utf8")) as Record<string, unknown>;
+  const graph = JSON.parse(readFileSync(join(root, paths.taskGraph), "utf8")) as Record<string, unknown>;
+  graph.tasks = [];
+  const inventory = new Map();
+  assert.throws(() => validateTaskGraph(change, graph, inventory, paths.registeredCheckIds), /empty task graph requires/);
+  const spike = { ...change, kind: "spike", disposition: "no-implementation", dispositionReason: "Research only; no code change planned." };
+  assert.deepEqual(validateTaskGraph(spike, graph, inventory, paths.registeredCheckIds).order, []);
+  const canceled = { ...change, disposition: "canceled", dispositionReason: "Owner canceled the draft." };
+  assert.deepEqual(validateTaskGraph(canceled, graph, inventory, paths.registeredCheckIds).order, []);
+});
+
+test("loader always binds required proposal, design, plan, graph, delta, baseline and policy inputs", () => {
+  const temp = mkdtempSync(join(tmpdir(), "grimoire-bound-inputs-"));
+  try {
+    cpSync(join(root, fixture), temp, { recursive: true });
+    const input = {
+      change: "change.json",
+      proposal: "proposal.md",
+      baseline: "baseline.md",
+      taskGraph: "tasks.json",
+      design: "design.md",
+      plan: "plan.md",
+      deltas: ["specs/core/delta.md"],
+      policyFiles: ["policy.md"],
+      registeredCheckIds: paths.registeredCheckIds,
+    };
+    const loaded = loadChange(temp, input);
+    assert.deepEqual(loaded.boundFiles, ["baseline.md", "change.json", "design.md", "plan.md", "policy.md", "proposal.md", "specs/core/delta.md", "tasks.json"]);
+    const originalDigest = loaded.digest;
+    writeFileSync(join(temp, "tasks.md"), "generated view changed\n");
+    assert.equal(loadChange(temp, input).digest, originalDigest);
+    writeFileSync(join(temp, "proposal.md"), "# A different proposal\n");
+    assert.notEqual(loadChange(temp, input).digest, originalDigest);
+    writeFileSync(join(temp, "policy.md"), "# A different policy\n");
+    assert.notEqual(loadChange(temp, input).digest, originalDigest);
+    assert.throws(() => loadChange(temp, { ...input, policyFiles: ["tasks.md"] }), /Generated views and run metadata/);
+  } finally {
+    rmSync(temp, { recursive: true, force: true });
+  }
+});
+
+test("artifact paths reject symlinks and date-time validation rejects impossible calendar dates", () => {
+  const temp = mkdtempSync(join(tmpdir(), "grimoire-symlink-"));
+  try {
+    writeFileSync(join(temp, "inside.md"), "content\n");
+    symlinkSync(join(temp, "inside.md"), join(temp, "linked.md"));
+    assert.throws(() => computeChangeDigest(temp, ["linked.md"]), /symbolic link/);
+    assert.throws(() => computeChangeDigest(temp, ["inside.md", "inside.md"]), /duplicates or collisions/);
+  } finally {
+    rmSync(temp, { recursive: true, force: true });
+  }
+  const dateSchema = { $schema: "https://json-schema.org/draft/2020-12/schema", type: "string", format: "date-time" };
+  assert.deepEqual(validateAgainstSchema("2026-12-19T00:00:00Z", dateSchema), []);
+  assert.match(validateAgainstSchema("2026-02-30T00:00:00Z", dateSchema).join(" "), /ISO 8601 date-time/);
 });

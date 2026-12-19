@@ -100,6 +100,24 @@ function matchesType(value: unknown, type: string): boolean {
   }
 }
 
+function isDateTime(value: string): boolean {
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(Z|([+-])(\d{2}):(\d{2}))$/.exec(value);
+  if (!match) return false;
+  const [, yearText, monthText, dayText, hourText, minuteText, secondText, , , offsetHourText, offsetMinuteText] = match;
+  const year = Number(yearText);
+  const month = Number(monthText);
+  const day = Number(dayText);
+  const hour = Number(hourText);
+  const minute = Number(minuteText);
+  const second = Number(secondText);
+  const leapYear = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  const monthDays = [31, leapYear ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  if (month < 1 || month > 12 || day < 1 || day > monthDays[month - 1] ||
+      hour > 23 || minute > 59 || second > 59) return false;
+  if (offsetHourText !== undefined && (Number(offsetHourText) > 23 || Number(offsetMinuteText) > 59)) return false;
+  return true;
+}
+
 function validateValue(value: unknown, schema: JsonObject, path: string, issues: string[]): void {
   if (issues.length >= 50) return;
 
@@ -122,9 +140,7 @@ function validateValue(value: unknown, schema: JsonObject, path: string, issues:
     if (typeof schema.pattern === "string" && !new RegExp(schema.pattern).test(value)) {
       issues.push(path + " does not match the required pattern.");
     }
-    if (schema.format === "date-time" &&
-        (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(value) ||
-          !Number.isFinite(Date.parse(value)))) {
+    if (schema.format === "date-time" && !isDateTime(value)) {
       issues.push(path + " must be an ISO 8601 date-time.");
     }
   }

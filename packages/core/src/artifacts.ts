@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { readFileSync, realpathSync, statSync } from "node:fs";
+import { lstatSync, readFileSync, realpathSync } from "node:fs";
 import { isAbsolute, relative, resolve, sep } from "node:path";
 import { validateAgainstSchema } from "./schema.ts";
 
@@ -61,13 +61,6 @@ function array(value: unknown, label: string): unknown[] {
   return value;
 }
 
-function string(value: unknown, label: string): string {
-  if (typeof value !== "string" || value.trim() === "") {
-    throw new ArtifactValidationError(label + " must be a nonempty string.");
-  }
-  return value;
-}
-
 function validateSchema(value: unknown, schema: unknown, label: string): void {
   const issues = validateAgainstSchema(value, schema);
   if (issues.length) throw new ArtifactValidationError(label + " is invalid: " + issues.join(" "));
@@ -91,17 +84,29 @@ function readProjectFile(root: string, path: string): Buffer {
   if (rel === ".." || rel.startsWith(".." + sep) || isAbsolute(rel)) {
     throw new ArtifactValidationError("Artifact path escapes the project: " + path);
   }
-  let actual: string;
+  let current = project;
+  const segments = path.split("/");
+  let actual = "";
   try {
-    actual = realpathSync(candidate);
-  } catch {
+    for (const [index, segment] of segments.entries()) {
+      current = resolve(current, segment);
+      const info = lstatSync(current);
+      if (info.isSymbolicLink()) throw new ArtifactValidationError("Artifact path contains a symbolic link: " + path);
+      if (index < segments.length - 1 && !info.isDirectory()) {
+        throw new ArtifactValidationError("Artifact path parent is not a directory: " + path);
+      }
+      actual = current;
+    }
+  } catch (error) {
+    if (error instanceof ArtifactValidationError) throw error;
     throw new ArtifactValidationError("Required artifact is missing: " + path);
   }
+  actual = realpathSync(actual);
   const realRel = relative(project, actual);
   if (realRel === ".." || realRel.startsWith(".." + sep) || isAbsolute(realRel)) {
     throw new ArtifactValidationError("Artifact symlink escapes the project: " + path);
   }
-  if (!statSync(actual).isFile()) throw new ArtifactValidationError("Artifact is not a file: " + path);
+  if (!lstatSync(actual).isFile()) throw new ArtifactValidationError("Artifact is not a file: " + path);
   return readFileSync(actual);
 }
 
@@ -130,6 +135,7 @@ function parseRequirementBlocks(markdown: string, path: string, baseline = false
     if (!requirement.body && section !== "REMOVED") {
       throw new ArtifactValidationError(path + ": " + current.id + " has no requirement text.");
     }
+    if (section === "REMOVED") validateRemovalMetadata(current.body, path, current.id);
     for (const reference of current.scenarioRefs) {
       if (!requirement.scenarios.some(item => item.startsWith(reference + ":"))) {
         throw new ArtifactValidationError(path + ": " + current.id + " references missing scenario " + reference + ".");
@@ -191,6 +197,23 @@ function parseRequirementBlocks(markdown: string, path: string, baseline = false
   return requirements;
 }
 
+function validateRemovalMetadata(lines: readonly string[], path: string, requirementId: string): void {
+  const metadata = new Map<string, string>();
+  for (const line of lines) {
+    const match = /^\s*(?:[-*]\s+)?(?:\*\*)?(Reason|Expected old spec digest|Migration\/compatibility disposition):(?:\*\*)?\s*(.+?)\s*$/.exec(line);
+    if (match) {
+      if (metadata.has(match[1])) throw new ArtifactValidationError(path + ": " + requirementId + " repeats removal metadata " + match[1] + ".");
+      metadata.set(match[1], match[2]);
+    }
+  }
+  for (const label of ["Reason", "Expected old spec digest", "Migration/compatibility disposition"]) {
+    if (!metadata.get(label)) throw new ArtifactValidationError(path + ": " + requirementId + " requires removal metadata: " + label + ".");
+  }
+  if (!/^sha256:[0-9a-f]{64}$/.test(metadata.get("Expected old spec digest")!)) {
+    throw new ArtifactValidationError(path + ": " + requirementId + " requires a SHA-256 expected old spec digest.");
+  }
+}
+
 export function parseDelta(markdown: string, path = "delta.md"): Readonly<{ operations: ReadonlyMap<string, RequirementInventory> }> {
   const sections = [...markdown.matchAll(/^##\s+(ADDED|MODIFIED|REMOVED) Requirements\s*$/gm)].map(match => match[1]);
   if (sections.length === 0) throw new ArtifactValidationError(path + ": expected an ADDED, MODIFIED, or REMOVED Requirements section.");
@@ -249,7 +272,28 @@ function scopePrefix(scope: string): string {
   return slash < 0 ? "" : prefix.slice(0, slash + 1);
 }
 
+function scopePattern(scope: string): RegExp {
+  let source = "^";
+  for (let index = 0; index < scope.length; index++) {
+    const char = scope[index];
+    if (char === "*" && scope[index + 1] === "*") {
+      source += ".*";
+      index++;
+    } else if (char === "*") {
+      source += "[^/]*";
+    } else {
+      source += char.replace(/[|\\{}()[\]^$+?.]/g, "\\$&");
+    }
+  }
+  return new RegExp(source + "$");
+}
+
 function scopesOverlap(left: string, right: string): boolean {
+  const leftPattern = left.includes("*");
+  const rightPattern = right.includes("*");
+  if (!leftPattern && !rightPattern) return left === right;
+  if (leftPattern && !rightPattern) return scopePattern(left).test(right);
+  if (!leftPattern && rightPattern) return scopePattern(right).test(left);
   const a = scopePrefix(left);
   const b = scopePrefix(right);
   if (!a || !b) return true;
@@ -270,7 +314,13 @@ function isAncestor(taskId: string, possibleAncestor: string, dependencies: Map<
   return false;
 }
 
-export function validateTaskGraph(rawChange: unknown, rawGraph: unknown, inventory: RequirementInventory): Readonly<{ tasks: readonly Task[]; order: readonly string[] }> {
+/** The check IDs must come from the caller's trusted, reviewed check registry. */
+export function validateTaskGraph(
+  rawChange: unknown,
+  rawGraph: unknown,
+  inventory: RequirementInventory,
+  registeredCheckIds: ReadonlySet<string>,
+): Readonly<{ tasks: readonly Task[]; order: readonly string[] }> {
   const change = object(rawChange, "change");
   const graph = object(rawGraph, "task graph");
   validateSchema(change, CHANGE_SCHEMA, "change");
@@ -282,6 +332,17 @@ export function validateTaskGraph(rawChange: unknown, rawGraph: unknown, invento
     const task = object(item, "task graph.tasks[" + index + "]");
     return task as unknown as Task;
   });
+  if (tasks.length === 0) {
+    const disposition = change.disposition;
+    const reason = change.dispositionReason;
+    const validSpike = change.kind === "spike" && disposition === "no-implementation";
+    const validCancellation = disposition === "canceled";
+    if ((!validSpike && !validCancellation) || typeof reason !== "string" || reason.trim() === "") {
+      throw new ArtifactValidationError("An empty task graph requires a documented no-implementation spike or canceled draft.");
+    }
+  } else if (change.disposition === "no-implementation" || change.disposition === "canceled" || change.dispositionReason !== undefined) {
+    throw new ArtifactValidationError("A no-implementation or canceled disposition must not include implementation tasks.");
+  }
   const byId = new Map<string, Task>();
   const acceptance = new Set<string>();
   for (const task of tasks) {
@@ -297,6 +358,9 @@ export function validateTaskGraph(rawChange: unknown, rawGraph: unknown, invento
     }
     for (const id of task.requirementIds) {
       if (!inventory.has(id)) throw new ArtifactValidationError(task.id + " references unknown requirement " + id + ".");
+    }
+    for (const checkId of task.checks) {
+      if (!registeredCheckIds.has(checkId)) throw new ArtifactValidationError(task.id + " references unregistered check " + checkId + ".");
     }
     for (const path of task.writePaths) normalizeScope(path);
   }
@@ -365,42 +429,77 @@ export function generateTaskView(change: JsonObject, tasks: readonly Task[], ord
 }
 
 export function computeChangeDigest(root: string, normativePaths: readonly string[]): string {
-  const paths = [...new Set(normativePaths.map(path => safeRelativePath(path, "digest path")))]
-    .filter(path => !/(?:^|\/)tasks\.md$/.test(path) && !/(?:^|\/)(?:runs|receipts)\//.test(path))
-    .sort();
-  const hash = createHash("sha256");
-  for (const path of paths) {
+  const normalized = normativePaths.map(path => safeRelativePath(path, "digest path"));
+  if (new Set(normalized).size !== normalized.length) throw new ArtifactValidationError("Digest input paths contain duplicates or collisions.");
+  const paths = normalized.filter(path => !isGeneratedPath(path)).sort();
+  const files = paths.map(path => {
     const bytes = readProjectFile(root, path);
-    hash.update(path, "utf8");
-    hash.update("\0");
-    hash.update(String(bytes.length), "utf8");
-    hash.update("\0");
-    hash.update(bytes);
-    hash.update("\0");
-  }
+    const text = bytes.toString("utf8");
+    if (!Buffer.from(text, "utf8").equals(bytes)) throw new ArtifactValidationError("Digest input is not valid UTF-8: " + path);
+    if (text.includes("\r")) throw new ArtifactValidationError("Digest input must use LF line endings: " + path);
+    return { path: path.replaceAll("\\", "/"), sha256: createHash("sha256").update(bytes).digest("hex") };
+  });
+  const manifest = canonicalJson({ files });
+  const hash = createHash("sha256");
+  hash.update("grimoire:change-approval:v1\0", "utf8");
+  hash.update(manifest, "utf8");
   return "sha256:" + hash.digest("hex");
+}
+
+function isGeneratedPath(path: string): boolean {
+  return /(?:^|\/)tasks\.md$/.test(path) ||
+    /(?:^|\/)(?:runs|receipts|evidence|external-mappings)\//.test(path) ||
+    /(?:^|\/)run(?:s|-[^/]*)?\.json$/.test(path) ||
+    /(?:^|\/)status(?:[.-][^/]*)?\.json$/.test(path) ||
+    /(?:^|\/)approval(?:[-.]record)?\.json$/.test(path);
+}
+
+function canonicalJson(value: unknown): string {
+  if (Array.isArray(value)) return "[" + value.map(canonicalJson).join(",") + "]";
+  if (typeof value === "object" && value !== null) {
+    const record = value as Record<string, unknown>;
+    return "{" + Object.keys(record).sort().map(key => JSON.stringify(key) + ":" + canonicalJson(record[key])).join(",") + "}";
+  }
+  const encoded = JSON.stringify(value);
+  if (encoded === undefined) throw new ArtifactValidationError("Digest manifest contains an unsupported value.");
+  return encoded;
 }
 
 export type ChangeBundlePaths = Readonly<{
   change: string;
+  proposal: string;
   baseline: string;
   taskGraph: string;
+  design: string;
+  plan: string;
   deltas: readonly string[];
-  normativeFiles?: readonly string[];
+  policyFiles: readonly string[];
+  /** IDs from the trusted check registry, never derived from task data. */
+  registeredCheckIds: ReadonlySet<string>;
 }>;
 
 export function loadChange(root: string, paths: ChangeBundlePaths): ValidatedChange {
   const changePath = safeRelativePath(paths.change, "change manifest path");
+  const proposalPath = safeRelativePath(paths.proposal, "proposal path");
   const baselinePath = safeRelativePath(paths.baseline, "baseline path");
   const graphPath = safeRelativePath(paths.taskGraph, "task graph path");
+  const designPath = safeRelativePath(paths.design, "design path");
+  const planPath = safeRelativePath(paths.plan, "plan path");
   const deltaPaths = paths.deltas.map(path => safeRelativePath(path, "delta path"));
+  const policyPaths = paths.policyFiles.map(path => safeRelativePath(path, "policy path"));
+  if (policyPaths.length === 0) throw new ArtifactValidationError("At least one selected policy or standard file must be bound.");
+  if (!paths.registeredCheckIds || typeof paths.registeredCheckIds.has !== "function") {
+    throw new ArtifactValidationError("A trusted check registry must be supplied to validate the task graph.");
+  }
   const change = object(readJson(root, changePath), "change manifest");
   const graph = object(readJson(root, graphPath), "task graph");
   const baseline = readProjectFile(root, baselinePath).toString("utf8");
   const deltas = deltaPaths.map(path => ({ path, markdown: readProjectFile(root, path).toString("utf8") }));
   const requirements = buildRequirementInventory(baseline, deltas);
-  const validated = validateTaskGraph(change, graph, requirements);
-  const normativeFiles = paths.normativeFiles ?? [changePath, baselinePath, graphPath, ...deltaPaths];
+  const validated = validateTaskGraph(change, graph, requirements, paths.registeredCheckIds);
+  const normativeFiles = [changePath, proposalPath, baselinePath, graphPath, designPath, planPath, ...deltaPaths, ...policyPaths];
+  if (normativeFiles.some(isGeneratedPath)) throw new ArtifactValidationError("Generated views and run metadata cannot be approval-bound inputs.");
+  if (new Set(normativeFiles).size !== normativeFiles.length) throw new ArtifactValidationError("Approval-bound input paths contain duplicates or collisions.");
   const digest = computeChangeDigest(root, normativeFiles);
-  return { change, tasks: validated.tasks, taskOrder: validated.order, requirements, digest, boundFiles: [...new Set(normativeFiles)].sort() };
+  return { change, tasks: validated.tasks, taskOrder: validated.order, requirements, digest, boundFiles: [...normativeFiles].sort() };
 }
