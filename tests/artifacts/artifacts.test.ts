@@ -196,3 +196,25 @@ test("artifact paths reject symlinks and date-time validation rejects impossible
   assert.deepEqual(validateAgainstSchema("2026-12-19T00:00:00Z", dateSchema), []);
   assert.match(validateAgainstSchema("2026-02-30T00:00:00Z", dateSchema).join(" "), /ISO 8601 date-time/);
 });
+
+test("approval schema conditionals recursively require evaluatedRef for acceptance", () => {
+  const schema = JSON.parse(readFileSync(join(root, "schemas/approval.schema.json"), "utf8")) as unknown;
+  const approval: Record<string, unknown> = {
+    schemaVersion: 1,
+    changeId: "chg-11111111-1111-4111-8111-111111111111",
+    revision: 1,
+    digest: "sha256:" + "a".repeat(64),
+    baseCommit: "a".repeat(40),
+    approvedCommit: "b".repeat(40),
+    policyDigest: "sha256:" + "c".repeat(64),
+    gate: "acceptance",
+    reviewer: "maintainer",
+    authority: "local-review",
+    decision: "approved",
+    timestamp: "2026-12-19T00:00:00Z",
+    evaluatedRef: "d".repeat(40),
+  };
+  assert.deepEqual(validateAgainstSchema(approval, schema), []);
+  delete approval.evaluatedRef;
+  assert.match(validateAgainstSchema(approval, schema).join(" "), /evaluatedRef is required/);
+});

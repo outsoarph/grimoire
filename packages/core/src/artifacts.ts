@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { lstatSync, readFileSync, realpathSync } from "node:fs";
+import { constants, closeSync, fstatSync, lstatSync, openSync, readFileSync, realpathSync } from "node:fs";
 import { isAbsolute, relative, resolve, sep } from "node:path";
 import { validateAgainstSchema } from "./schema.ts";
 
@@ -91,28 +91,46 @@ function readProjectFile(root: string, path: string): Buffer {
   }
   let current = project;
   const segments = path.split("/");
-  let actual = "";
+  let expected: { dev: bigint; ino: bigint; isFile(): boolean } | undefined;
   try {
     for (const [index, segment] of segments.entries()) {
       current = resolve(current, segment);
-      const info = lstatSync(current);
+      const info = lstatSync(current, { bigint: true });
       if (info.isSymbolicLink()) throw new ArtifactValidationError("Artifact path contains a symbolic link: " + path);
       if (index < segments.length - 1 && !info.isDirectory()) {
         throw new ArtifactValidationError("Artifact path parent is not a directory: " + path);
       }
-      actual = current;
+      if (index === segments.length - 1) expected = info;
     }
   } catch (error) {
     if (error instanceof ArtifactValidationError) throw error;
     throw new ArtifactValidationError("Required artifact is missing: " + path);
   }
-  actual = realpathSync(actual);
-  const realRel = relative(project, actual);
-  if (realRel === ".." || realRel.startsWith(".." + sep) || isAbsolute(realRel)) {
-    throw new ArtifactValidationError("Artifact symlink escapes the project: " + path);
+  if (!expected?.isFile()) throw new ArtifactValidationError("Artifact is not a file: " + path);
+
+  let fd: number | undefined;
+  try {
+    fd = openSync(candidate, constants.O_RDONLY | constants.O_NOFOLLOW);
+    const before = fstatSync(fd, { bigint: true });
+    if (!before.isFile() || before.dev !== expected.dev || before.ino !== expected.ino) {
+      throw new ArtifactValidationError("Artifact changed while it was being opened: " + path);
+    }
+    const bytes = readFileSync(fd);
+    const after = fstatSync(fd, { bigint: true });
+    if (before.dev !== after.dev || before.ino !== after.ino || before.size !== after.size ||
+        before.mtimeNs !== after.mtimeNs || before.ctimeNs !== after.ctimeNs) {
+      throw new ArtifactValidationError("Artifact changed while it was being read: " + path);
+    }
+    return bytes;
+  } catch (error) {
+    if (error instanceof ArtifactValidationError) throw error;
+    if (typeof error === "object" && error !== null && "code" in error && error.code === "ELOOP") {
+      throw new ArtifactValidationError("Artifact path contains a symbolic link: " + path);
+    }
+    throw new ArtifactValidationError("Unable to read stable artifact snapshot: " + path);
+  } finally {
+    if (fd !== undefined) closeSync(fd);
   }
-  if (!lstatSync(actual).isFile()) throw new ArtifactValidationError("Artifact is not a file: " + path);
-  return readFileSync(actual);
 }
 
 function readJson(root: string, path: string): unknown {

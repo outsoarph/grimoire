@@ -11,6 +11,7 @@ const SUPPORTED_TYPES = new Set(["object", "array", "string", "integer", "number
 const SUPPORTED_KEYWORDS = new Set([
   "$schema", "$id", "title", "type", "properties", "required", "additionalProperties",
   "const", "enum", "minLength", "pattern", "minimum", "minItems", "uniqueItems", "items", "format",
+  "if", "then", "else",
 ]);
 
 function isObject(value: unknown): value is JsonObject {
@@ -81,6 +82,9 @@ function assertSchemaShape(value: unknown, path: string): asserts value is JsonO
       assertSchemaShape(child, path + ".properties." + key);
     }
   }
+  for (const keyword of ["if", "then", "else"] as const) {
+    if (value[keyword] !== undefined) assertSchemaShape(value[keyword], path + "." + keyword);
+  }
   if (value.items !== undefined) assertSchemaShape(value.items, path + ".items");
   if (value.additionalProperties !== undefined &&
       typeof value.additionalProperties !== "boolean") {
@@ -131,6 +135,13 @@ function validateValue(value: unknown, schema: JsonObject, path: string, issues:
   }
   if (Array.isArray(schema.enum) && !schema.enum.some(item => stable(item) === stable(value))) {
     issues.push(path + " is not an allowed value.");
+  }
+
+  if (isObject(schema.if)) {
+    const conditionIssues: string[] = [];
+    validateValue(value, schema.if, path, conditionIssues);
+    const branch = conditionIssues.length === 0 ? schema.then : schema.else;
+    if (isObject(branch)) validateValue(value, branch, path, issues);
   }
 
   if (typeof value === "string") {
