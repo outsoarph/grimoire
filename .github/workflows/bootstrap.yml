@@ -29,5 +29,7 @@ jobs:
           node --version
       - name: Run bootstrap registry
         run: node scripts/bootstrap/grim-check.ts bootstrap-ci
+      - name: Run T002 scaffold acceptance checks
+        run: node --test tests/scaffold/*.test.ts
       - name: Show positive and negative fixture receipts
         run: node --test tests/bootstrap/bootstrap-contract.test.ts
