@@ -106,9 +106,16 @@ export function inspectConfig(root: string): ConfigInspection {
     return { status: "invalid", diagnostics: [error("CONFIG_PATH_INVALID", "The project config must be a regular file, not a link or directory.", ".grimoire/config.json")] };
   }
 
+  let rawConfig: string;
+  try {
+    rawConfig = readFileSync(configPath, "utf8");
+  } catch {
+    return { status: "invalid", diagnostics: [error("CONFIG_UNREADABLE", "The project config cannot be read safely.", ".grimoire/config.json")] };
+  }
+
   let value: unknown;
   try {
-    value = JSON.parse(readFileSync(configPath, "utf8")) as unknown;
+    value = JSON.parse(rawConfig) as unknown;
   } catch {
     return { status: "invalid", diagnostics: [error("CONFIG_JSON_INVALID", "The project config is not valid JSON.", ".grimoire/config.json")] };
   }
