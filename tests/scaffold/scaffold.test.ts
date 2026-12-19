@@ -113,7 +113,7 @@ test("grim-init refuses a nonempty partial scaffold without overwriting it", t =
 
   const result = run("grim-init", ["--repo", root, "--mode", "greenfield", "--json"], root);
   const output = json(result);
-  assert.equal(result.status, 1);
+  assert.equal(result.status, 3);
   assert.equal(output.diagnostics[0]?.code, "INIT_CONFLICT");
   assert.equal(readFileSync(userFile, "utf8"), "{\"owner\":\"keep\"}\n");
 });
@@ -123,7 +123,7 @@ test("grim-init refuses to change the mode of an initialized project", t => {
   assert.equal(run("grim-init", ["--repo", root, "--mode", "greenfield", "--json"], root).status, 0);
   const before = readFileSync(join(root, ".grimoire/config.json"), "utf8");
   const output = json(run("grim-init", ["--repo", root, "--mode", "brownfield", "--json"], root));
-  assert.equal(output.exitCode, 1);
+  assert.equal(output.exitCode, 3);
   assert.equal(output.diagnostics[0]?.code, "INIT_MODE_CONFLICT");
   assert.equal(readFileSync(join(root, ".grimoire/config.json"), "utf8"), before);
 });
@@ -148,7 +148,7 @@ test("grim-status reports an invalid config schema with stable errors", t => {
   config.schemaVersion = 2;
   writeFileSync(configPath, JSON.stringify(config), "utf8");
   const output = json(run("grim-status", ["--repo", root, "--json"], root));
-  assert.equal(output.exitCode, 1);
+  assert.equal(output.exitCode, 2);
   assert.equal(output.diagnostics[0]?.code, "CONFIG_SCHEMA_INVALID");
   assert.match(output.diagnostics[0]?.message ?? "", /schemaVersion/);
 });
@@ -158,7 +158,7 @@ test("grim-status rejects invalid project roots and config symlinks", t => {
   const file = join(root, "not-a-directory");
   writeFileSync(file, "file", "utf8");
   const invalidRoot = json(run("grim-status", ["--repo", file, "--json"], root));
-  assert.equal(invalidRoot.exitCode, 1);
+  assert.equal(invalidRoot.exitCode, 2);
   assert.equal(invalidRoot.diagnostics[0]?.code, "PROJECT_ROOT_INVALID");
 
   const elsewhere = fixture(t);
@@ -166,7 +166,7 @@ test("grim-status rejects invalid project roots and config symlinks", t => {
   rmSync(join(root, ".grimoire"), { recursive: true, force: true });
   symlinkSync(join(elsewhere, ".grimoire"), join(root, ".grimoire"), "dir");
   const linked = json(run("grim-status", ["--repo", root, "--json"], root));
-  assert.equal(linked.exitCode, 1);
+  assert.equal(linked.exitCode, 2);
   assert.equal(linked.diagnostics[0]?.code, "PROJECT_METADATA_INVALID");
 });
 
@@ -196,6 +196,6 @@ test("grim-init rejects a symlinked .grimoire directory", t => {
   mkdirSync(join(elsewhere, ".grimoire"));
   symlinkSync(join(elsewhere, ".grimoire"), join(root, ".grimoire"), "dir");
   const output = json(run("grim-init", ["--repo", root, "--mode", "greenfield", "--json"], root));
-  assert.equal(output.exitCode, 1);
+  assert.equal(output.exitCode, 2);
   assert.equal(output.diagnostics[0]?.code, "PROJECT_METADATA_INVALID");
 });

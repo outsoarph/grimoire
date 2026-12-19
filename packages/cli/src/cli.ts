@@ -16,8 +16,12 @@ interface Envelope {
   schemaVersion: 1;
   command: Command;
   ok: boolean;
+  code: string;
+  message: string;
   data: Record<string, unknown>;
   diagnostics: Diagnostic[];
+  warnings: Diagnostic[];
+  /** Used by the executable; the JSON output follows the documented envelope. */
   exitCode: number;
 }
 
@@ -80,7 +84,21 @@ function envelope(
   data: Record<string, unknown>,
   diagnostics: Diagnostic[],
 ): Envelope {
-  return { schemaVersion: 1, command, ok, data, diagnostics, exitCode };
+  const error = diagnostics.find(item => item.severity === "error");
+  const message = error?.message
+    ?? (typeof data.message === "string" ? data.message : diagnostics[0]?.message ?? (ok ? "Operation completed." : "Operation failed."));
+  const details = error && !("diagnostics" in data) ? { ...data, diagnostics } : data;
+  return {
+    schemaVersion: 1,
+    command,
+    ok,
+    code: error?.code ?? "OK",
+    message,
+    data: details,
+    diagnostics,
+    warnings: diagnostics.filter(item => item.severity === "warning"),
+    exitCode,
+  };
 }
 
 function emit(result: Envelope, json: boolean): void {
@@ -88,14 +106,9 @@ function emit(result: Envelope, json: boolean): void {
     console.log(JSON.stringify(result));
     return;
   }
-  const message = typeof result.data.message === "string" ? result.data.message : "";
   console.log(result.command + ": " + (result.ok ? "ok" : "blocked"));
-  if (message) console.log(message);
-  for (const item of result.diagnostics) {
-    const line = item.severity.toUpperCase() + " " + item.code + ": " + item.message;
-    if (item.severity === "error") console.error(line);
-    else console.log(line);
-  }
+  console.log(result.code + ": " + result.message);
+  for (const item of result.warnings) console.log("WARNING " + item.code + ": " + item.message);
 }
 
 function usageFailure(command: Command, options: Options, message: string): Envelope {
@@ -137,11 +150,13 @@ function statusResult(root: string): Envelope {
     }, [{ code: "PROJECT_NOT_INITIALIZED", severity: "warning", message: "Run grim-init --mode greenfield or grim-init --mode brownfield." }]);
   }
   if (inspected.status === "invalid") {
-    return envelope("grim-status", false, 1, {
+    const exitCode = inspected.diagnostics.some(item => item.code === "CONFIG_SCHEMA_INVALID") ? 2 : 4;
+    return envelope("grim-status", false, exitCode, {
       root,
       state: "invalid",
       configuration: { status: "invalid" },
       message: "The project configuration needs attention.",
+      diagnostics: inspected.diagnostics,
     }, inspected.diagnostics);
   }
 
@@ -209,7 +224,7 @@ function doctorResult(root: string): Envelope {
     : { code: "GIT_EXECUTABLE_MISSING", severity: "warning", message: "Git was not found on PATH." });
 
   const failed = findings.some(item => item.severity === "error");
-  return envelope("grim-doctor", !failed, failed ? 1 : 0, {
+  return envelope("grim-doctor", !failed, failed ? 2 : 0, {
     root,
     findings,
     message: failed ? "One or more project checks failed." : "Diagnostics completed without configuration errors.",
@@ -242,7 +257,7 @@ export function run(command: Command): number {
   } catch (reason) {
     const message = reason instanceof ProjectPathError ? reason.message : "The project root could not be resolved safely.";
     const code = reason instanceof ProjectPathError ? reason.code : "PROJECT_ROOT_INVALID";
-    const result = envelope(command, false, 1, {}, [{ code, severity: "error", message }]);
+    const result = envelope(command, false, 2, {}, [{ code, severity: "error", message }]);
     emit(result, options.json);
     process.exitCode = result.exitCode;
     return result.exitCode;
