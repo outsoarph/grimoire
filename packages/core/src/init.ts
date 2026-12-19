@@ -1,7 +1,7 @@
 import { closeSync, fsyncSync, linkSync, lstatSync, mkdirSync, openSync, readdirSync, rmdirSync, unlinkSync, writeFileSync, type Stats } from "node:fs";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
-import { createDefaultConfig, inspectConfig, type Diagnostic, type ProjectMode, validateConfigValue } from "./config.ts";
+import { configInspectionExitCode, createDefaultConfig, inspectConfig, type Diagnostic, type ProjectMode, validateConfigValue } from "./config.ts";
 
 function missing(error: unknown): boolean {
   return typeof error === "object" && error !== null &&
@@ -58,7 +58,7 @@ export function initializeProject(root: string, mode: ProjectMode, dryRun: boole
   if (existing.status === "invalid") {
     return {
       ok: false,
-      exitCode: existing.diagnostics.some(item => item.code === "CONFIG_SCHEMA_INVALID") ? 2 : 4,
+      exitCode: configInspectionExitCode(existing.diagnostics),
       data: { state: "invalid" },
       diagnostics: existing.diagnostics,
     };

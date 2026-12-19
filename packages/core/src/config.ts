@@ -29,6 +29,11 @@ export type ConfigInspection =
   | { status: "valid"; config: ProjectConfig }
   | { status: "invalid"; diagnostics: Diagnostic[] };
 
+export function configInspectionExitCode(diagnostics: Diagnostic[]): 2 | 4 {
+  const unavailableCodes = new Set(["PROJECT_METADATA_UNREADABLE", "CONFIG_UNREADABLE", "CONFIG_SCHEMA_UNAVAILABLE"]);
+  return diagnostics.some(item => unavailableCodes.has(item.code)) ? 4 : 2;
+}
+
 const FRAMEWORK_ROOT = fileURLToPath(new URL("../../../", import.meta.url));
 const CONFIG_SCHEMA = join(FRAMEWORK_ROOT, "schemas", "config.schema.json");
 const CONFIG_TEMPLATE = join(FRAMEWORK_ROOT, "templates", "project", "config.json");

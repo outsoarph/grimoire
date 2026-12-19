@@ -1,6 +1,6 @@
 import { delimiter, join } from "node:path";
 import { statSync } from "node:fs";
-import { inspectConfig, type Diagnostic, type ProjectConfig, type ProjectMode } from "../../core/src/config.ts";
+import { configInspectionExitCode, inspectConfig, type Diagnostic, type ProjectConfig, type ProjectMode } from "../../core/src/config.ts";
 import { initializeProject } from "../../core/src/init.ts";
 import { ProjectPathError, resolveProjectRoot } from "../../core/src/project-root.ts";
 
@@ -150,7 +150,7 @@ function statusResult(root: string): Envelope {
     }, [{ code: "PROJECT_NOT_INITIALIZED", severity: "warning", message: "Run grim-init --mode greenfield or grim-init --mode brownfield." }]);
   }
   if (inspected.status === "invalid") {
-    const exitCode = inspected.diagnostics.some(item => item.code === "CONFIG_SCHEMA_INVALID") ? 2 : 4;
+    const exitCode = configInspectionExitCode(inspected.diagnostics);
     return envelope("grim-status", false, exitCode, {
       root,
       state: "invalid",
