@@ -1,6 +1,6 @@
 # Generated task review view
 
-Change: `chg-0bc4519c-198d-4cc9-b12d-fc49db98dbe5` · Revision 3
+Change: `chg-0bc4519c-198d-4cc9-b12d-fc49db98dbe5` · Revision 4
 
 > Derived from tasks.json. This view is not approval or execution authority; readiness is derived from validated scope, policy, approved refs and prerequisite evidence.
 
@@ -21,7 +21,7 @@ Acceptance:
 - T001-AC-04: Run a new bootstrap validation workflow against synthetic artifacts; capture successful and intentionally failing check receipts, use pinned actions and read-only tokens, and have an administrator require the verified baseline check on main before T002 starts. (manual)
 - T001-AC-05: Define reviewed executable argv, timeouts and evidence for unit/contract/golden checks in the chosen stack; clarify runtime-smoke capability and check policy. Confirm actual source root and exact candidate write paths; reapprove affected scope/policy digest before T002 can start. (manual)
 - T001-AC-06: Run the standalone synthetic benchmark protocol where the fixture and evaluator are available; record actual setup/run limitations and any blocker. No claim of framework comparisons without measured evidence. (manual)
-- T001-AC-07: Define the default Grimoire label catalog, stable meanings for built-in labels and repository override rules in the reviewed specs. Keep labels as UI metadata with no approval or execution authority; defer GitHub issue tagging and provider-side label changes. (manual)
+- T001-AC-07: Define the default Grimoire label dictionary and emoji-prefixed display names, including zero-blockers, overnight-ready, needs-decision, blocked, security and agent-failed. Document the four-condition overnight ticket contract and exclusions. Keep the dictionary local metadata; defer issue tagging and queue execution. (manual)
 
 ## T002 — Scaffold and diagnose a project
 
@@ -38,7 +38,7 @@ Acceptance:
 - T002-AC-02: Invalid root/path/schema are rejected; JSON output and exit codes conform. (automated)
 - T002-AC-03: Greenfield and brownfield fixtures validate mode behavior, conflict preservation, actionable unknown flags, machine-readable diagnostics and offline deterministic operations; the selected package manifests and lockfile are reviewed. (automated)
 - T002-AC-04: Before T002 starts, an authorized human explicitly approves its high-risk scope, including trusted workflow edits, at the reviewed base and scope/policy digest. Independently review any workflow changes against the trusted CI policy, including pinned actions, least-privilege permissions and required checks, before acceptance. (manual)
-- T002-AC-05: Scaffold the versioned default label catalog at .github/labels.json when absent; validate built-in semantic IDs, unique names, six-digit RGB colors and custom entries. Preserve valid repository overrides and custom labels on repeat init, honor dry-run without writes, and make no GitHub API calls or issue-label changes. (automated)
+- T002-AC-05: Scaffold the versioned default label catalog at .github/labels.json when absent; validate built-in IDs and meanings for grimoire, zero-blockers, overnight-ready, blocked, needs-decision, security and agent-failed, unique Unicode names including emoji, six-digit RGB colors and custom entries. Preserve valid repository overrides on repeat init, honor dry-run without writes, and make no GitHub API calls or issue-label changes. (automated)
 
 ## T003 — Validate a complete draft change
 

@@ -203,17 +203,30 @@ A receipt contains run handle, evaluated commit or immutable diff hash, status, 
 
 ### Label catalog and repository overrides
 
-The v0.1 scaffold distributes a versioned default label catalog from `templates/github/labels.json` to `.github/labels.json` in each initialized project repository. The manifest uses `schemaVersion: 1` and a `labels` array of entries with a stable semantic `id`, provider-facing `name`, six-digit RGB `color` (without `#`), and `description`.
+The v0.1 scaffold distributes a versioned default label catalog from `templates/github/labels.json` to `.github/labels.json` in each initialized project repository. The manifest uses `schemaVersion: 1` and a `labels` array of entries with a stable semantic `id`, provider-facing Unicode `name`, six-digit RGB `color` (without `#`), and `description`. Names may include emoji. Semantic IDs are stable ASCII identifiers, while names are display values.
+
+The default Grimoire preset uses the emoji-prefixed display names shown here.
 
 | Semantic ID | Default name | Default color | Meaning |
 |---|---|---|---|
-| `grimoire` | `grimoire` | `7057ff` | Marks a work record managed through Grimoire. |
-| `zero-blockers` | `zero-blockers` | `2da44e` | The validated task graph records no unresolved dependency blocker. This does not by itself mean the task is ready. |
-| `agent-ready` | `agent-ready` | `0969da` | A display hint that the task meets Grimoire's ready-state prerequisites. It does not authorize execution. |
-| `agent-blocked` | `agent-blocked` | `d1242f` | A display hint that a recorded blocker prevents progress. |
-| `needs-human` | `needs-human` | `bf8700` | A human decision, review, or manual evidence is needed. |
+| `grimoire` | `📜 grimoire` | `7057ff` | Marks a work record managed through Grimoire. |
+| `zero-blockers` | `✨ zero-blockers` | `2da44e` | The validated task graph records no unresolved dependency blocker. This does not by itself mean the task is ready. |
+| `overnight-ready` | `🌙 overnight-ready` | `0969da` | Candidate for unattended overnight work after all four ticket-contract checks pass. |
+| `blocked` | `🕸️ blocked` | `d1242f` | A blocker prevents progress. This label excludes a ticket from overnight work. |
+| `needs-decision` | `🧭 needs-decision` | `bf8700` | An unresolved product, design, or requirements decision is needed. This label excludes a ticket from overnight work. |
+| `security` | `🛡️ security` | `8250df` | Security-sensitive work that is excluded from unattended overnight work. |
+| `agent-failed` | `⚠️ agent-failed` | `6e7781` | The agent hit a hard stop such as timeout, repeated verification failure, protected-path touch, or budget limit. |
 
-A repository may override the `name`, `color`, and `description` of a built-in semantic ID and add custom labels with unique IDs and names. Built-in IDs and their meanings remain reserved. `grim-init` creates the manifest when absent, validates an existing repository version, and preserves repository edits on repeat initialization. Invalid definitions fail with actionable diagnostics; dry-run performs no writes. The manifest is local configuration only. This foundation does not call GitHub, create or update issues, or apply labels. A later authorized GitHub integration may use the catalog as display metadata; labels alone never grant approval or dispatch authority.
+A repository may override the `name`, `color`, and `description` of a built-in semantic ID and add custom labels with unique IDs and names. Unicode and emoji in label names are preserved. Built-in IDs and their meanings remain reserved. `grim-init` creates the manifest when absent, validates an existing repository version, and preserves repository edits on repeat initialization. Invalid definitions fail with actionable diagnostics; dry-run performs no writes. The manifest is local configuration only. T001 defines this dictionary and T002 installs it. Neither task creates or updates GitHub issues or applies labels.
+
+The Zero-Blocker Ticket Contract is a future GitHub/runtime queue gate. A ticket qualifies for overnight consideration only when all four conditions hold:
+
+1. The spec is self-contained, with acceptance criteria and target files or modules, and no unresolved external product or design decision.
+2. Verification uses deterministic test, lint, or typecheck commands with objective pass or fail results.
+3. The change stays in one repository and avoids database migrations, authentication or billing changes, infrastructure edits, and secrets.
+4. The `overnight-ready` label is present, while `needs-decision`, `blocked`, and `security` are absent.
+
+A future runner must recheck all four conditions at pickup. `zero-blockers` reflects dependency status and does not replace any condition or grant execution authority. If a condition fails at runtime, the runner skips the ticket, posts a concise issue comment with the reason when the authorized provider integration is available, applies `agent-failed` for a hard stop, and continues without waiting for a human. The overnight scheduler, issue comments and label changes, isolated execution loop, and draft PR workflow remain later integration work. Labels never grant approval or dispatch authority.
 
 ## 3.8 Git isolation, review and archive
 
