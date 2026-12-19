@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "changeId": "chg-22222222-2222-4222-8222-222222222222",
+  "revision": 1,
+  "tasks": [
+    {
+      "id": "T001",
+      "title": "Return local notes in stable order",
+      "objective": "Sort the existing filtered filename list and preserve note-save behavior.",
+      "requirementIds": ["REQ-NOTES-001"],
+      "dependsOn": [],
+      "writePaths": ["src/notes/**", "tests/notes/**"],
+      "risk": "low",
+      "checks": ["unit", "contract"],
+      "acceptance": [
+        {"criterionId":"T001-AC-01","description":"Only .txt names are returned in the confirmed order.","evidenceType":"automated"},
+        {"criterionId":"T001-AC-02","description":"Exclusive note creation and returned save path remain unchanged.","evidenceType":"automated"},
+        {"criterionId":"T001-AC-03","description":"The owner confirms handling of non-regular entries and the real baseline digest.","evidenceType":"manual"}
+      ]
+    }
+  ]
+}

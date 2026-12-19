@@ -1,12 +1,15 @@
-import { delimiter, join } from "node:path";
-import { statSync } from "node:fs";
+import { delimiter, dirname, join } from "node:path";
+import { readFileSync, statSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { configInspectionExitCode, inspectConfig, type Diagnostic, type ProjectConfig, type ProjectMode } from "../../core/src/config.ts";
 import { initializeProject } from "../../core/src/init.ts";
 import { ProjectPathError, resolveProjectRoot } from "../../core/src/project-root.ts";
+import { installSkills } from "../../core/src/skill-installer.ts";
 
-type Command = "grim-init" | "grim-status" | "grim-doctor";
+type Command = "grim-init" | "grim-status" | "grim-doctor" | "grim-install-skills";
 interface Options {
   repo?: string;
+  target?: string;
   mode?: ProjectMode;
   json: boolean;
   dryRun: boolean;
@@ -30,12 +33,14 @@ const USAGE: Record<Command, string> = {
   "grim-init": "Usage: grim-init --mode <greenfield|brownfield> [--repo <path>] [--dry-run] [--json]",
   "grim-status": "Usage: grim-status [--repo <path>] [--json]",
   "grim-doctor": "Usage: grim-doctor [--repo <path>] [--json]",
+  "grim-install-skills": "Usage: grim-install-skills [--repo <path>] [--target <relative-path>] [--dry-run] [--json]",
 };
 
 function parseOptions(command: Command, args: string[]): Options {
   const options: Options = { json: false, dryRun: false, help: false };
   let repoSeen = false;
   let modeSeen = false;
+  let targetSeen = false;
 
   for (let index = 0; index < args.length; index += 1) {
     const argument = args[index];
@@ -63,8 +68,18 @@ function parseOptions(command: Command, args: string[]): Options {
       options.mode = value;
       modeSeen = true;
       index += 1;
+    } else if (argument === "--target") {
+      if (command !== "grim-install-skills") throw new UsageError("--target is supported only by grim-install-skills.");
+      if (targetSeen) throw new UsageError("--target may be supplied only once.");
+      const value = args[index + 1];
+      if (!value || value.startsWith("--")) throw new UsageError("--target requires a relative path value.");
+      options.target = value;
+      targetSeen = true;
+      index += 1;
     } else if (argument === "--dry-run") {
-      if (command !== "grim-init") throw new UsageError("--dry-run is supported only by grim-init.");
+      if (command !== "grim-init" && command !== "grim-install-skills") {
+        throw new UsageError("--dry-run is supported only by grim-init and grim-install-skills.");
+      }
       options.dryRun = true;
     } else {
       throw new UsageError("Unknown argument: " + argument);
@@ -231,6 +246,28 @@ function doctorResult(root: string): Envelope {
   }, findings);
 }
 
+function skillInstallResult(root: string, options: Options): Envelope {
+  const packageRoot = join(dirname(fileURLToPath(import.meta.url)), "../../..");
+  let version = "";
+  try {
+    const metadata = JSON.parse(readFileSync(join(packageRoot, "package.json"), "utf8")) as { version?: unknown };
+    if (typeof metadata.version === "string") version = metadata.version;
+  } catch {
+    // The installer returns a stable unavailable-source diagnostic below.
+  }
+  const installed = installSkills(root, join(packageRoot, "skills"), version, options.target, options.dryRun);
+  return envelope("grim-install-skills", installed.ok, installed.exitCode, {
+    ...installed.data,
+    message: installed.ok
+      ? installed.data.state === "planned"
+        ? "Dry-run completed; no skill files were written."
+        : installed.data.state === "already-installed"
+          ? "The bundled skills are current."
+          : "Grimoire skills installed or updated."
+      : "Skill installation was blocked; no unrelated files were changed.",
+  }, installed.diagnostics);
+}
+
 export function run(command: Command): number {
   const args = process.argv.slice(2);
   let options: Options;
@@ -278,6 +315,8 @@ export function run(command: Command): number {
     }, initialized.diagnostics);
   } else if (command === "grim-status") {
     result = statusResult(root);
+  } else if (command === "grim-install-skills") {
+    result = skillInstallResult(root, options);
   } else {
     result = doctorResult(root);
   }
