@@ -29,6 +29,8 @@ export interface RuntimeCapabilities {
   supportsCancellation: boolean;
   /** True only when a launcher enforces deny-by-default networking for runtime and check processes. */
   networkDenyEnforced: boolean;
+  /** True only when runtime and check processes cannot write outside the isolated workspace. */
+  filesystemSandboxEnforced: boolean;
   binding: RuntimeMissionBinding;
 }
 
@@ -65,6 +67,7 @@ export interface RuntimeReceipt {
 
 export interface RuntimeAdapter {
   readonly runtimeId: string;
+  /** Capability probing must be read-only and settle after abort without external effects. */
   capabilities(mission: MissionManifest, timeoutMs: number, signal: AbortSignal): Promise<RuntimeCapabilities>;
   /** On abort, settle only after the runtime process tree is stopped and can no longer write. */
   start(mission: MissionManifest, workspace: string, timeoutMs: number, signal: AbortSignal): Promise<RuntimeReceipt>;

@@ -20,6 +20,7 @@ export class CodexRuntimeAdapter implements RuntimeAdapter {
       maximumWallSeconds: 0,
       supportsCancellation: false,
       networkDenyEnforced: false,
+      filesystemSandboxEnforced: false,
       binding: runtimeMissionBinding(mission, timeoutMs),
     };
   }

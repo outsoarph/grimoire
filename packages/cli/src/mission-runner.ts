@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { realpathSync } from "node:fs";
 import { matchesWriteScope } from "../../core/src/artifacts.ts";
 import { validateMissionManifest, type MissionManifest, type MissionPolicyContext, type MissionValidationResult } from "../../core/src/mission.ts";
 import {
@@ -21,18 +22,20 @@ export type MissionRunResult =
       validation?: MissionValidationResult;
       checks?: RuntimeCheckReceipt[];
       outOfScopePaths?: string[];
+      indeterminate?: boolean;
     };
 
 type CheckResolution =
   | { ok: true; commands: RuntimeCheckCommand[] }
   | { ok: false; code: string; message: string };
 
-type BoundedCall<T> = { ok: true; value: T } | { ok: false; timedOut: boolean };
+type BoundedCall<T> = { ok: true; value: T } | { ok: false; timedOut: boolean; indeterminate: boolean };
 type ScopeValidation =
   | { ok: true }
   | { ok: false; code: string; message: string; outOfScopePaths?: string[] };
 
 const MAX_TIMER_MS = 2_147_483_647;
+const CANCELLATION_ACK_TIMEOUT_MS = 500;
 
 function checkCommandDigest(checkId: string, step: number, argv: readonly string[], timeoutMs: number): string {
   return "sha256:" + createHash("sha256").update(JSON.stringify([checkId, step, argv, timeoutMs])).digest("hex");
@@ -80,6 +83,7 @@ function validCapabilities(value: unknown, mission: MissionManifest, timeoutMs: 
   return capabilities.runtimeId === mission.runtime && typeof capabilities.available === "boolean" &&
     Number.isSafeInteger(capabilities.maximumWallSeconds) && (capabilities.maximumWallSeconds as number) >= 0 &&
     typeof capabilities.supportsCancellation === "boolean" && typeof capabilities.networkDenyEnforced === "boolean" &&
+    typeof capabilities.filesystemSandboxEnforced === "boolean" &&
     (capabilities.reason === undefined || typeof capabilities.reason === "string") &&
     bindingMatches(capabilities.binding, runtimeMissionBinding(mission, timeoutMs));
 }
@@ -164,12 +168,26 @@ function validCheckReceipts(
   });
 }
 
-/** Abort the adapter at the deadline and wait for its termination acknowledgement before returning. */
+async function settledAfterAbort<T>(operation: Promise<T>): Promise<boolean> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      operation.then(() => true, () => true),
+      new Promise<boolean>(resolve => {
+        timer = setTimeout(() => resolve(false), CANCELLATION_ACK_TIMEOUT_MS);
+      }),
+    ]);
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
+}
+
+/** Abort at the deadline, then allow a bounded termination acknowledgement. */
 async function callBounded<T>(deadlineMs: number, controller: AbortController, operation: () => Promise<T>): Promise<BoundedCall<T>> {
   const remainingMs = deadlineMs - Date.now();
   if (remainingMs <= 0) {
     controller.abort();
-    return { ok: false, timedOut: true };
+    return { ok: false, timedOut: true, indeterminate: false };
   }
   let timer: ReturnType<typeof setTimeout> | undefined;
   let timedOut = false;
@@ -191,17 +209,18 @@ async function callBounded<T>(deadlineMs: number, controller: AbortController, o
     const value = await Promise.race([operationPromise, timeout]);
     if (Date.now() >= deadlineMs) {
       controller.abort();
-      await operationPromise.then(() => undefined, () => undefined);
-      return { ok: false, timedOut: true };
+      const settled = await settledAfterAbort(operationPromise);
+      return { ok: false, timedOut: true, indeterminate: !settled };
     }
     return { ok: true, value };
   } catch {
     const deadlineReached = timedOut || Date.now() >= deadlineMs;
     if (deadlineReached) {
       if (!controller.signal.aborted) controller.abort();
-      await operationPromise.then(() => undefined, () => undefined);
+      const settled = await settledAfterAbort(operationPromise);
+      return { ok: false, timedOut: true, indeterminate: !settled };
     }
-    return { ok: false, timedOut: deadlineReached };
+    return { ok: false, timedOut: false, indeterminate: false };
   } finally {
     if (timer !== undefined) clearTimeout(timer);
   }
@@ -244,6 +263,13 @@ export async function executeMission(
   const validation = validateMissionManifest(manifestValue, policy);
   if (!validation.ok) return { ok: false, code: validation.code, message: validation.message, validation };
   const mission = copyMission(validation.mission);
+  let trustedRoot: string;
+  try {
+    trustedRoot = realpathSync(policy.approvalContext.root);
+    if (trustedRoot !== realpathSync(repositoryRoot)) throw new Error("Repository mismatch");
+  } catch {
+    return { ok: false, code: "MISSION_REPOSITORY_MISMATCH", message: "The execution checkout does not match the validated approval repository." };
+  }
   const executionDeadlineMs = Math.min(
     Date.parse(mission.deadline),
     Date.now() + mission.budget.wallSeconds * 1_000,
@@ -255,39 +281,29 @@ export async function executeMission(
   if (!checkResolution.ok) return { ok: false, code: checkResolution.code, message: checkResolution.message };
   const checkCommands = checkResolution.commands;
 
-  let capabilities: RuntimeCapabilities;
   const capabilityController = new AbortController();
-  let capabilityTimer: ReturnType<typeof setTimeout> | undefined;
-  let capabilityTimedOut = false;
-  let capabilityTimeoutMs = 0;
-  try {
-    const availableMs = executionDeadlineMs - Date.now();
-    if (availableMs <= 0) {
-      return { ok: false, code: "MISSION_TIMEOUT", message: "The mission deadline expired before runtime capability checks." };
-    }
-    capabilityTimeoutMs = Math.min(validation.timeoutMs, availableMs);
-    const timeout = new Promise<never>((_resolve, reject) => {
-      capabilityTimer = setTimeout(() => {
-        capabilityTimedOut = true;
-        capabilityController.abort();
-        reject(new Error("MISSION_TIMEOUT"));
-      }, capabilityTimeoutMs);
-    });
-    capabilities = await Promise.race([
-      runtime.capabilities(copyMission(mission), capabilityTimeoutMs, capabilityController.signal),
-      timeout,
-    ]);
-  } catch {
+  const availableMs = executionDeadlineMs - Date.now();
+  if (availableMs <= 0) {
+    return { ok: false, code: "MISSION_TIMEOUT", message: "The mission deadline expired before runtime capability checks." };
+  }
+  const capabilityTimeoutMs = Math.min(validation.timeoutMs, availableMs);
+  const capabilityCall = await callBounded(
+    Date.now() + capabilityTimeoutMs,
+    capabilityController,
+    () => runtime.capabilities(copyMission(mission), capabilityTimeoutMs, capabilityController.signal),
+  );
+  if (!capabilityCall.ok) {
     return {
       ok: false,
-      code: capabilityTimedOut ? "MISSION_TIMEOUT" : "RUNTIME_CAPABILITY_FAILED",
-      message: capabilityTimedOut
-        ? "The mission deadline expired during runtime capability checks; no worktree or run was created."
-        : "The runtime capability check failed before any worktree or run was created.",
+      code: capabilityCall.indeterminate ? "RUNTIME_CAPABILITY_INDETERMINATE" : capabilityCall.timedOut ? "MISSION_TIMEOUT" : "RUNTIME_CAPABILITY_FAILED",
+      message: capabilityCall.indeterminate
+        ? "The runtime capability probe did not acknowledge cancellation; no worktree or run was created."
+        : capabilityCall.timedOut ? "The mission deadline expired during runtime capability checks; no worktree or run was created."
+          : "The runtime capability check failed before any worktree or run was created.",
+      indeterminate: capabilityCall.indeterminate,
     };
-  } finally {
-    if (capabilityTimer !== undefined) clearTimeout(capabilityTimer);
   }
+  const capabilities: RuntimeCapabilities = capabilityCall.value;
   if (executionDeadlineMs <= Date.now()) {
     return { ok: false, code: "MISSION_TIMEOUT", message: "The mission deadline expired during runtime capability checks; no worktree or run was created." };
   }
@@ -304,6 +320,9 @@ export async function executeMission(
   if (!capabilities.networkDenyEnforced) {
     return { ok: false, code: "RUNTIME_NETWORK_POLICY_UNENFORCED", message: "The runtime cannot enforce the mission's deny-by-default network policy." };
   }
+  if (!capabilities.filesystemSandboxEnforced) {
+    return { ok: false, code: "RUNTIME_FILESYSTEM_SANDBOX_UNENFORCED", message: "The runtime cannot contain writes to the isolated workspace." };
+  }
   if (!capabilities.supportsCancellation || capabilities.maximumWallSeconds < mission.budget.wallSeconds) {
     return { ok: false, code: "RUNTIME_BOUNDS_UNSUPPORTED", message: "The runtime cannot enforce cancellation and the mission wall-time budget." };
   }
@@ -317,7 +336,7 @@ export async function executeMission(
     return { ok: false, code: "MISSION_TIMEOUT", message: "The mission deadline expired before worktree setup." };
   }
   try {
-    worktree = createLocalWorktree(repositoryRoot, worktreeRoot, mission.runId, mission.baseCommit, worktreeTimeoutMs);
+    worktree = createLocalWorktree(trustedRoot, worktreeRoot, mission.runId, mission.baseCommit, worktreeTimeoutMs);
   } catch (error) {
     const timedOut = executionDeadlineMs <= Date.now();
     return {
@@ -339,11 +358,14 @@ export async function executeMission(
   if (!runtimeCall.ok) {
     return {
       ok: false,
-      code: runtimeCall.timedOut ? "MISSION_TIMEOUT" : "RUNTIME_FAILED",
-      message: runtimeCall.timedOut
+      code: runtimeCall.indeterminate ? "RUNTIME_INDETERMINATE" : runtimeCall.timedOut ? "MISSION_TIMEOUT" : "RUNTIME_FAILED",
+      message: runtimeCall.indeterminate
+        ? "The runtime did not acknowledge cancellation; its isolated worktree was preserved for review."
+        : runtimeCall.timedOut
         ? "The runtime exceeded the mission deadline and acknowledged cancellation before return."
         : "The runtime failed; its isolated worktree was preserved for review.",
       worktree,
+      indeterminate: runtimeCall.indeterminate,
     };
   }
   const observedAt = Date.now();
@@ -369,11 +391,14 @@ export async function executeMission(
   if (!checksCall.ok) {
     return {
       ok: false,
-      code: checksCall.timedOut ? "MISSION_TIMEOUT" : "CHECK_EXECUTION_FAILED",
-      message: checksCall.timedOut
+      code: checksCall.indeterminate ? "CHECK_INDETERMINATE" : checksCall.timedOut ? "MISSION_TIMEOUT" : "CHECK_EXECUTION_FAILED",
+      message: checksCall.indeterminate
+        ? "The required checks did not acknowledge cancellation; the isolated worktree was preserved for review."
+        : checksCall.timedOut
         ? "The mission deadline expired while required checks were being stopped."
         : "The runtime failed while executing the trusted required checks.",
       worktree,
+      indeterminate: checksCall.indeterminate,
     };
   }
   const checksObservedAt = Date.now();

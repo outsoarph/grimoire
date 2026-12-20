@@ -20,6 +20,7 @@ export interface FakeRuntimeOptions {
   mismatchBindingField?: "contextRefs" | "networkPolicy" | "repoId";
   maximumWallSeconds?: number;
   networkDenyEnforced?: boolean;
+  filesystemSandboxEnforced?: boolean;
   receiptTimeOffsetMs?: number;
   resultPath?: string;
   cancellationDelayMs?: number;
@@ -67,6 +68,7 @@ export class FakeRuntimeAdapter implements RuntimeAdapter {
       maximumWallSeconds: this.options.maximumWallSeconds ?? 120,
       supportsCancellation: true,
       networkDenyEnforced: this.options.networkDenyEnforced ?? true,
+      filesystemSandboxEnforced: this.options.filesystemSandboxEnforced ?? true,
       binding,
     };
   }

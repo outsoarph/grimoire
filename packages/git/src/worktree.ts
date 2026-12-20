@@ -28,13 +28,14 @@ function git(repositoryRoot: string, args: readonly string[], deadlineMs: number
     encoding: "utf8",
     shell: false,
     timeout: Math.min(MAX_GIT_TIMEOUT_MS, Math.max(1, Math.ceil(remainingMs))),
+    killSignal: "SIGKILL",
     windowsHide: true,
   });
   if (result.error || result.status !== 0) {
     throw new WorktreeError("A bounded local Git worktree operation failed.");
   }
   if (Date.now() >= deadlineMs) throw new WorktreeError("The mission time budget expired during worktree setup.");
-  return result.stdout.trim();
+  return result.stdout;
 }
 
 function isWithin(parent: string, child: string): boolean {
@@ -80,7 +81,7 @@ export function createLocalWorktree(
     throw new WorktreeError("The repository or worktree root is unavailable.");
   }
 
-  const gitRoot = git(repository, ["rev-parse", "--show-toplevel"], deadlineMs);
+  const gitRoot = git(repository, ["rev-parse", "--show-toplevel"], deadlineMs).replace(/\r?\n$/, "");
   let canonicalGitRoot: string;
   try {
     canonicalGitRoot = realpathSync(gitRoot);
@@ -98,13 +99,13 @@ export function createLocalWorktree(
   } catch {
     throw new WorktreeError("The approved base commit is not present in the local repository.");
   }
-  const sourceHeadBefore = git(repository, ["rev-parse", "HEAD"], deadlineMs);
+  const sourceHeadBefore = git(repository, ["rev-parse", "HEAD"], deadlineMs).trim();
   if (!FULL_SHA.test(sourceHeadBefore)) throw new WorktreeError("The source checkout has an invalid HEAD.");
 
   git(repository, ["worktree", "add", "--detach", destination, baseCommit], deadlineMs);
   try {
-    const worktreeHead = git(destination, ["rev-parse", "HEAD"], deadlineMs);
-    const sourceHeadAfter = git(repository, ["rev-parse", "HEAD"], deadlineMs);
+    const worktreeHead = git(destination, ["rev-parse", "HEAD"], deadlineMs).trim();
+    const sourceHeadAfter = git(repository, ["rev-parse", "HEAD"], deadlineMs).trim();
     if (worktreeHead !== baseCommit || sourceHeadAfter !== sourceHeadBefore) {
       throw new WorktreeError("Worktree creation changed the source checkout or missed the approved base.");
     }
@@ -128,6 +129,6 @@ export function listWorktreeChangedPaths(worktreePath: string, baseCommit: strin
   }
   const deadlineMs = Date.now() + timeoutMs;
   const tracked = git(worktreePath, ["diff", "--name-only", "--no-renames", "-z", baseCommit, "--"], deadlineMs);
-  const untracked = git(worktreePath, ["ls-files", "--others", "--exclude-standard", "-z"], deadlineMs);
+  const untracked = git(worktreePath, ["ls-files", "--others", "-z"], deadlineMs);
   return [...new Set([tracked, untracked].flatMap(output => output.split("\0")).filter(Boolean))].sort();
 }

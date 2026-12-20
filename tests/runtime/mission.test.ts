@@ -10,6 +10,7 @@ import { createMissionManifest, validateMissionManifest, type MissionManifest, t
 import type { RuntimeCapabilities, RuntimeCheckCommand, RuntimeCheckReceipt } from "../../packages/core/src/runtime.ts";
 import type { ChangeBundlePaths } from "../../packages/core/src/artifacts.ts";
 import { executeMission } from "../../packages/cli/src/mission-runner.ts";
+import { listWorktreeChangedPaths } from "../../packages/git/src/worktree.ts";
 import { CodexRuntimeAdapter } from "../../packages/runtime-codex/src/adapter.ts";
 import { FakeRuntimeAdapter } from "./fake-runtime.ts";
 
@@ -41,6 +42,7 @@ function createScenario(runtime = "fake", budgetSeconds = 60, unitArgv = ["node"
   git(repository, "config", "user.email", "runtime-fixture@example.invalid");
   mkdirSync(join(repository, "src"));
   writeFileSync(join(repository, "src/base.txt"), "base checkout\n");
+  writeFileSync(join(repository, ".gitignore"), "ignored.out\n");
   git(repository, "add", "--all");
   git(repository, "commit", "--quiet", "-m", "approved base");
   const baseCommit = git(repository, "rev-parse", "HEAD");
@@ -235,6 +237,36 @@ test("runtime without enforced network denial is rejected before any worktree is
   }
 });
 
+test("runtime without enforced filesystem containment is rejected before worktree creation", async () => {
+  const value = createScenario();
+  try {
+    const runtime = new FakeRuntimeAdapter({ filesystemSandboxEnforced: false });
+    const result = await executeMission(value.mission, value.policy, runtime, value.repository, value.worktreeRoot);
+    assert.equal(result.ok, false);
+    if (!result.ok) assert.equal(result.code, "RUNTIME_FILESYSTEM_SANDBOX_UNENFORCED");
+    assert.equal(runtime.starts, 0);
+    assert.equal(existsSync(join(value.worktreeRoot, value.mission.runId)), false);
+  } finally {
+    closeScenario(value);
+  }
+});
+
+test("execution repository must be the repository whose approval was validated", async () => {
+  const value = createScenario();
+  try {
+    const otherRepository = join(value.temp, "other-repository");
+    execFileSync("git", ["clone", "--quiet", value.repository, otherRepository]);
+    const runtime = new FakeRuntimeAdapter();
+    const result = await executeMission(value.mission, value.policy, runtime, otherRepository, value.worktreeRoot);
+    assert.equal(result.ok, false);
+    if (!result.ok) assert.equal(result.code, "MISSION_REPOSITORY_MISMATCH");
+    assert.equal(runtime.starts, 0);
+    assert.equal(existsSync(join(value.worktreeRoot, value.mission.runId)), false);
+  } finally {
+    closeScenario(value);
+  }
+});
+
 test("required trusted checks execute and a failed check blocks mission success", async () => {
   const value = createScenario("fake", 60, ["node", "-e", "process.exit(1)"]);
   try {
@@ -291,6 +323,33 @@ test("worktree changes outside the approved write paths block mission success", 
   }
 });
 
+test("ignored untracked writes outside the approved scope block mission success", async () => {
+  const value = createScenario();
+  try {
+    const result = await executeMission(value.mission, value.policy, new FakeRuntimeAdapter({ resultPath: "ignored.out" }), value.repository, value.worktreeRoot);
+    assert.equal(result.ok, false);
+    if (!result.ok) {
+      assert.equal(result.code, "WORKTREE_SCOPE_VIOLATION");
+      assert.deepEqual(result.outOfScopePaths, ["ignored.out"]);
+    }
+  } finally {
+    closeScenario(value);
+  }
+});
+
+test("NUL-delimited Git path inventory preserves leading whitespace", async () => {
+  const value = createScenario();
+  try {
+    const result = await executeMission(value.mission, value.policy, new FakeRuntimeAdapter(), value.repository, value.worktreeRoot);
+    assert.equal(result.ok, true, result.ok ? undefined : result.message);
+    if (!result.ok) return;
+    writeFileSync(join(result.worktree.path, " leading-space.txt"), "outside scope\n");
+    assert.ok(listWorktreeChangedPaths(result.worktree.path, value.baseCommit).includes(" leading-space.txt"));
+  } finally {
+    closeScenario(value);
+  }
+});
+
 test("future runtime receipt timestamps are rejected", async () => {
   const value = createScenario();
   try {
@@ -316,6 +375,29 @@ test("capability checks consume the mission deadline and cannot extend the run b
     assert.equal(result.ok, false);
     if (!result.ok) assert.equal(result.code, "MISSION_TIMEOUT");
     assert.equal(runtime.starts, 0);
+    assert.equal(existsSync(join(value.worktreeRoot, value.mission.runId)), false);
+  } finally {
+    closeScenario(value);
+  }
+});
+
+test("a capability probe that ignores abort returns an indeterminate blocker within a bound", async () => {
+  const value = createScenario("fake", 1);
+  try {
+    const runtime = new FakeRuntimeAdapter();
+    const adapter = { ...runtime, runtimeId: runtime.runtimeId,
+      capabilities: async (): Promise<RuntimeCapabilities> => new Promise(() => {}),
+      start: runtime.start.bind(runtime),
+      runChecks: runtime.runChecks.bind(runtime),
+    };
+    const startedAt = Date.now();
+    const result = await executeMission(value.mission, value.policy, adapter, value.repository, value.worktreeRoot);
+    assert.equal(result.ok, false);
+    if (!result.ok) {
+      assert.equal(result.code, "RUNTIME_CAPABILITY_INDETERMINATE");
+      assert.equal(result.indeterminate, true);
+    }
+    assert.ok(Date.now() - startedAt < 3_000);
     assert.equal(existsSync(join(value.worktreeRoot, value.mission.runId)), false);
   } finally {
     closeScenario(value);
@@ -381,6 +463,29 @@ test("runtime timeout aborts the fake runtime and preserves the isolated worktre
       await new Promise(resolve => setTimeout(resolve, 40));
       assert.equal(readFileSync(join(result.worktree.path, "src/first/fake-runtime-result.txt"), "utf8"), completedContent);
     }
+  } finally {
+    closeScenario(value);
+  }
+});
+
+test("a runtime that ignores abort returns an indeterminate preserved worktree within a bound", async () => {
+  const value = createScenario("fake", 1);
+  try {
+    const runtime = new FakeRuntimeAdapter();
+    const adapter = { runtimeId: runtime.runtimeId,
+      capabilities: runtime.capabilities.bind(runtime),
+      start: async (): Promise<never> => new Promise(() => {}),
+      runChecks: runtime.runChecks.bind(runtime),
+    };
+    const startedAt = Date.now();
+    const result = await executeMission(value.mission, value.policy, adapter, value.repository, value.worktreeRoot);
+    assert.equal(result.ok, false);
+    if (!result.ok) {
+      assert.equal(result.code, "RUNTIME_INDETERMINATE");
+      assert.equal(result.indeterminate, true);
+      assert.ok(result.worktree && existsSync(result.worktree.path));
+    }
+    assert.ok(Date.now() - startedAt < 3_000);
   } finally {
     closeScenario(value);
   }
