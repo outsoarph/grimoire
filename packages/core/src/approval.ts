@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { computeChangeDigest, loadChange, type ChangeBundlePaths } from "./artifacts.ts";
@@ -31,6 +32,8 @@ export interface ScopeApprovalInput {
   root: string;
   /** Explicit paths and trusted check IDs used to validate the complete change bundle. */
   paths: ChangeBundlePaths;
+  /** Current trusted ID-to-definition registry, including resolved argv and timeout policy. */
+  trustedCheckDefinitions: ReadonlyMap<string, unknown>;
   gate: ApprovalGate;
   /** Full commit SHA read from the repository by a trusted Git adapter. */
   currentCommit: string;
@@ -90,6 +93,63 @@ function blocker(code: string, message: string): ApprovalBlocker {
   return { code, message };
 }
 
+function canonicalJson(value: unknown, active = new Set<object>()): string {
+  if (value === null || typeof value === "string" || typeof value === "boolean") return JSON.stringify(value) as string;
+  if (typeof value === "number" && Number.isFinite(value)) return JSON.stringify(value) as string;
+  if (Array.isArray(value)) {
+    if (active.has(value)) throw new Error("Trusted check definitions must not contain cycles.");
+    active.add(value);
+    const encoded = "[" + Array.from(value, item => canonicalJson(item, active)).join(",") + "]";
+    active.delete(value);
+    return encoded;
+  }
+  if (typeof value === "object") {
+    const record = value as Record<string, unknown>;
+    const prototype = Object.getPrototypeOf(record);
+    if (prototype !== Object.prototype && prototype !== null) {
+      throw new Error("Trusted check definitions must contain only JSON data.");
+    }
+    if (active.has(record)) throw new Error("Trusted check definitions must not contain cycles.");
+    active.add(record);
+    const encoded = "{" + Object.keys(record).sort().map(key => {
+      const item = record[key];
+      if (item === undefined) throw new Error("Trusted check definitions must not contain undefined values.");
+      return JSON.stringify(key) + ":" + canonicalJson(item, active);
+    }).join(",") + "}";
+    active.delete(record);
+    return encoded;
+  }
+  throw new Error("Trusted check definitions must contain only JSON data.");
+}
+
+function trustedCheckRegistryDigest(
+  definitions: ReadonlyMap<string, unknown>,
+  registeredCheckIds: ReadonlySet<string>,
+): string {
+  if (!definitions || typeof definitions.entries !== "function" || !Number.isInteger(definitions.size)) {
+    throw new Error("A resolved trusted check registry is required.");
+  }
+  const entries = [...definitions.entries()].sort(([left], [right]) => left.localeCompare(right));
+  if (entries.length === 0 || entries.some(([id]) => !/^[a-z][a-z0-9-]*$/.test(id)) ||
+      entries.length !== registeredCheckIds.size || entries.some(([id]) => !registeredCheckIds.has(id))) {
+    throw new Error("Resolved check definitions must exactly match the registered check ID set.");
+  }
+  const hash = createHash("sha256");
+  hash.update("grimoire:trusted-check-registry:v1\0", "utf8");
+  hash.update(canonicalJson(entries), "utf8");
+  return "sha256:" + hash.digest("hex");
+}
+
+function approvalPolicyDigest(input: ScopeApprovalInput): string {
+  const policyPaths = [...input.paths.approvalInputs.policies, ...input.paths.approvalInputs.configs];
+  const policyFilesDigest = computeChangeDigest(input.root, policyPaths);
+  const checkRegistryDigest = trustedCheckRegistryDigest(input.trustedCheckDefinitions, input.paths.registeredCheckIds);
+  const hash = createHash("sha256");
+  hash.update("grimoire:approval-policy:v1\0", "utf8");
+  hash.update(canonicalJson({ policyFilesDigest, checkRegistryDigest }), "utf8");
+  return "sha256:" + hash.digest("hex");
+}
+
 function validRecord(value: unknown): value is ApprovalRecord {
   try {
     return validateAgainstSchema(value, approvalSchema()).length === 0;
@@ -122,8 +182,7 @@ function validatedScope(input: ScopeApprovalInput): ScopeFacts {
   }, "low");
 
   const requiredCheckIds = [...new Set(change.tasks.flatMap(task => [...task.checks]))].sort();
-  const policyPaths = [...input.paths.approvalInputs.policies, ...input.paths.approvalInputs.configs];
-  const policyDigest = computeChangeDigest(input.root, policyPaths);
+  const policyDigest = approvalPolicyDigest(input);
   return {
     changeId,
     revision,
@@ -233,7 +292,7 @@ function evaluateApproval(recordValue: unknown, binding: ApprovalBinding): Appro
   const blockers: ApprovalBlocker[] = [];
   const warnings: string[] = [];
   let authority: ApprovalGateResult["authority"] = null;
-  let teamAuthority = false;
+  let verifiedTeamAuthority = false;
 
   if (!recordValue) blockers.push(blocker("APPROVAL_MISSING", "No approval record was supplied."));
   else if (!validRecord(recordValue)) blockers.push(blocker("APPROVAL_INVALID", "The approval record does not match the supported schema."));
@@ -263,7 +322,7 @@ function evaluateApproval(recordValue: unknown, binding: ApprovalBinding): Appro
   }
 
   if (!recordValue || !validRecord(recordValue)) {
-    return { ready: false, authority, teamAuthority, requiredCheckIds: [...binding.requiredCheckIds], blockers, warnings };
+    return { ready: false, authority, teamAuthority: false, requiredCheckIds: [...binding.requiredCheckIds], blockers, warnings };
   }
   const record = recordValue;
 
@@ -302,14 +361,15 @@ function evaluateApproval(recordValue: unknown, binding: ApprovalBinding): Appro
     if (binding.trust !== "verified-protected-provider" || binding.providerReviewVerified !== true) {
       blockers.push(blocker("PROVIDER_REVIEW_UNVERIFIED", "Protected-provider approval requires independently verified provider evidence."));
     } else {
-      teamAuthority = true;
+      verifiedTeamAuthority = true;
     }
   }
 
+  const ready = blockers.length === 0;
   return {
-    ready: blockers.length === 0,
+    ready,
     authority,
-    teamAuthority,
+    teamAuthority: ready && verifiedTeamAuthority,
     requiredCheckIds: [...binding.requiredCheckIds],
     blockers,
     warnings,
