@@ -123,8 +123,12 @@ function redactLog(value: string): string {
   return value
     .replace(/-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----/g, "[REDACTED PRIVATE KEY]")
     .replace(/\b(?:gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-[A-Za-z0-9_-]{16,})\b/g, "[REDACTED TOKEN]")
+    .replace(/\bBearer\s+"(?:\\.|[^"\\])*"/gi, "Bearer [REDACTED]")
+    .replace(/\bBearer\s+'(?:\\.|[^'\\])*'/gi, "Bearer [REDACTED]")
     .replace(/\bBearer\s+\S+/gi, "Bearer [REDACTED]")
-    .replace(/((?:api[_-]?key|access[_-]?token|password|secret)\s*[:=]\s*)(["']?)[^\s"',;]+/gi, "$1$2[REDACTED]");
+    .replace(/((?:api[_-]?key|access[_-]?token|password|secret)\s*[:=]\s*)"(?:\\.|[^"\\])*"/gi, '$1"[REDACTED]"')
+    .replace(/((?:api[_-]?key|access[_-]?token|password|secret)\s*[:=]\s*)'(?:\\.|[^'\\])*'/gi, "$1'[REDACTED]'")
+    .replace(/((?:api[_-]?key|access[_-]?token|password|secret)\s*[:=]\s*)(?!["']?\[REDACTED(?: [A-Z]+)*\])[^\s"',;]+/gi, "$1[REDACTED]");
 }
 
 function logEvidence(content: string): RedactedLogEvidence {
@@ -149,7 +153,7 @@ function checkEvidenceFromRuntime(
       : "failed";
     let redactedLogRef: string | undefined;
     if (status !== "not-run" && typeof receipt.stdoutSummary === "string" && typeof receipt.stderrSummary === "string") {
-      const log = logEvidence(redactLog(JSON.stringify({ stdout: receipt.stdoutSummary, stderr: receipt.stderrSummary })));
+      const log = logEvidence(redactLog(`stdout:\n${receipt.stdoutSummary}\nstderr:\n${receipt.stderrSummary}`));
       logs.push(log);
       redactedLogRef = log.ref;
     }

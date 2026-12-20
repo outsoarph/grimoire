@@ -142,7 +142,8 @@ function addBlocker(blockers: VerificationBlocker[], code: string, message: stri
 }
 
 function logContainsKnownSecret(value: string): boolean {
-  return /(?:gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-[A-Za-z0-9_-]{16,}|-----BEGIN [A-Z ]*PRIVATE KEY-----|\bBearer\s+\S+|(?:api[_-]?key|access[_-]?token|password|secret)\s*[:=]\s*[^\s"',;]+)/i.test(value);
+  const withoutRedactionMarkers = value.replace(/\[REDACTED(?: [A-Z]+)*\]/g, "");
+  return /(?:gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-[A-Za-z0-9_-]{16,}|-----BEGIN [A-Z ]*PRIVATE KEY-----|\bBearer[ \t]+\S+|(?:api[_-]?key|access[_-]?token|password|secret)[ \t]*[:=][ \t]*[^\s"',;]+)/i.test(withoutRedactionMarkers);
 }
 
 /** Turn independent check, scope and acceptance evidence into a review gate receipt. */
