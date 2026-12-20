@@ -25,6 +25,10 @@ const logRef = "sha256:" + createHash("sha256").update(logText).digest("hex");
 const generatedAt = "2026-12-21T00:00:00.000Z";
 
 function receipt(overrides: Partial<VerificationEvidenceInput> = {}): VerificationEvidenceInput {
+  const acceptanceCriteria: VerificationAcceptanceCriterion[] = [
+    { criterionId: "T007-AC-01", evidenceType: "automated" },
+    { criterionId: "T007-AC-03", evidenceType: "manual" },
+  ];
   return {
     runId: "run-11111111-1111-4111-8111-111111111111",
     changeId: "chg-11111111-1111-4111-8111-111111111111",
@@ -72,10 +76,7 @@ function receipt(overrides: Partial<VerificationEvidenceInput> = {}): Verificati
     redactedLogs: [{ ref: logRef, redacted: true, content: logText }],
     changedPaths: ["packages/core/src/verification.ts"],
     writePaths: ["packages/core/**", "packages/cli/**", "tests/verification/**"],
-    acceptanceCriteria: [
-      { criterionId: "T007-AC-01", evidenceType: "automated" },
-      { criterionId: "T007-AC-03", evidenceType: "manual" },
-    ],
+    acceptanceCriteria,
     acceptanceEvidence: [
       { criterionId: "T007-AC-01", evidenceType: "automated", evidenceRefs: ["check:unit:1", `log:${logRef}`] },
       { criterionId: "T007-AC-03", evidenceType: "manual", evidenceRefs: ["manual:maintainer-review"] },
@@ -161,7 +162,10 @@ class VerificationRuntime implements RuntimeAdapter {
   ): Promise<RuntimeCheckReceipt[]> {
     this.checksStarted += 1;
     if (this.options.hangAfterAbort) {
-      return new Promise(resolve => setTimeout(() => resolve([]), 1_000));
+      return new Promise(resolve => {
+        const timer = setTimeout(() => resolve([]), 10_000);
+        timer.unref();
+      });
     }
     if (this.options.delayMs !== undefined) {
       await new Promise<void>((resolve, reject) => {
@@ -429,10 +433,10 @@ test("verification evidence serializes as a review gate contract without accepti
     assert.doesNotMatch(markdown, /unit check passed/);
 });
 
-test("independent verifier runs reviewed checks on the exact ref and returns redacted evidence", () => {
+test("independent verifier runs reviewed checks on the exact ref and returns redacted evidence", async () => {
   const scenario = createRunnerScenario();
   try {
-    const result = runIndependentVerification({
+    const result = await runIndependentVerification({
       manifestValue: scenario.mission,
       policy: scenario.policy,
       runtime: scenario.runtime,
@@ -457,10 +461,10 @@ test("independent verifier runs reviewed checks on the exact ref and returns red
   }
 });
 
-test("independent verifier records failed checks and blocks out-of-scope reviewed changes", () => {
+test("independent verifier records failed checks and blocks out-of-scope reviewed changes", async () => {
   const scenario = createRunnerScenario("README.md", 30, process.execPath, { failedChecks: ["unit"] });
   try {
-    const result = runIndependentVerification({
+    const result = await runIndependentVerification({
       manifestValue: scenario.mission,
       policy: scenario.policy,
       runtime: scenario.runtime,
@@ -482,10 +486,10 @@ test("independent verifier records failed checks and blocks out-of-scope reviewe
   }
 });
 
-test("independent verifier rejects a different reviewed ref before running checks", () => {
+test("independent verifier rejects a different reviewed ref before running checks", async () => {
   const scenario = createRunnerScenario();
   try {
-    const result = runIndependentVerification({
+    const result = await runIndependentVerification({
       manifestValue: scenario.mission,
       policy: scenario.policy,
       runtime: scenario.runtime,
@@ -502,10 +506,10 @@ test("independent verifier rejects a different reviewed ref before running check
   }
 });
 
-test("independent verifier blocks checks that mutate the evaluated worktree", () => {
+test("independent verifier blocks checks that mutate the evaluated worktree", async () => {
   const scenario = createRunnerScenario("src/first/result.txt", 30, process.execPath, { mutateWorktree: true });
   try {
-    const result = runIndependentVerification({
+    const result = await runIndependentVerification({
       manifestValue: scenario.mission,
       policy: scenario.policy,
       runtime: scenario.runtime,
@@ -525,10 +529,10 @@ test("independent verifier blocks checks that mutate the evaluated worktree", ()
   }
 });
 
-test("independent verifier records checks not run after the verification budget expires", () => {
+test("independent verifier records checks not run after the verification budget expires", async () => {
   const scenario = createRunnerScenario("src/first/result.txt", 2, process.execPath, { delayMs: 4_000 });
   try {
-    const result = runIndependentVerification({
+    const result = await runIndependentVerification({
       manifestValue: scenario.mission,
       policy: scenario.policy,
       runtime: scenario.runtime,
@@ -540,7 +544,7 @@ test("independent verifier records checks not run after the verification budget 
     });
     assert.equal(result.ok, false);
     if (!result.ok) {
-      assert.equal(result.report?.checks.find(item => item.checkId === "unit")?.status, "failed");
+      assert.equal(result.report?.checks.find(item => item.checkId === "unit")?.status, "not-run");
       assert.equal(result.report?.checks.find(item => item.checkId === "contract")?.status, "not-run");
       assert.equal(result.report?.verificationDeadlineMet, false);
     }
@@ -549,13 +553,13 @@ test("independent verifier records checks not run after the verification budget 
   }
 });
 
-test("independent verifier rejects the source checkout and descendants before check execution", () => {
+test("independent verifier rejects the source checkout and descendants before check execution", async () => {
   const scenario = createRunnerScenario();
   const nested = join(scenario.repository, "nested-worktree");
   mkdirSync(nested);
   try {
     for (const worktreePath of [scenario.repository, nested]) {
-      const result = runIndependentVerification({
+      const result = await runIndependentVerification({
         manifestValue: scenario.mission,
         policy: scenario.policy,
         runtime: scenario.runtime,
@@ -574,7 +578,7 @@ test("independent verifier rejects the source checkout and descendants before ch
   }
 });
 
-test("independent verifier requires runtime network, filesystem and cancellation guarantees", () => {
+test("independent verifier requires runtime network, filesystem and cancellation guarantees", async () => {
   for (const options of [
     { networkDenyEnforced: false },
     { filesystemSandboxEnforced: false },
@@ -582,7 +586,7 @@ test("independent verifier requires runtime network, filesystem and cancellation
   ]) {
     const scenario = createRunnerScenario("src/first/result.txt", 30, process.execPath, options);
     try {
-      const result = runIndependentVerification({
+      const result = await runIndependentVerification({
         manifestValue: scenario.mission,
         policy: scenario.policy,
         runtime: scenario.runtime,
@@ -601,10 +605,10 @@ test("independent verifier requires runtime network, filesystem and cancellation
   }
 });
 
-test("independent verifier rejects PATH-resolved check executables", () => {
+test("independent verifier rejects PATH-resolved check executables", async () => {
   const scenario = createRunnerScenario("src/first/result.txt", 30, "node");
   try {
-    const result = runIndependentVerification({
+    const result = await runIndependentVerification({
       manifestValue: scenario.mission,
       policy: scenario.policy,
       runtime: scenario.runtime,
@@ -625,10 +629,10 @@ test("independent verifier rejects PATH-resolved check executables", () => {
   }
 });
 
-test("independent verifier rejects acceptance evidence that differs from the validated task", () => {
+test("independent verifier rejects acceptance evidence that differs from the validated task", async () => {
   const scenario = createRunnerScenario();
   try {
-    const result = runIndependentVerification({
+    const result = await runIndependentVerification({
       manifestValue: scenario.mission,
       policy: scenario.policy,
       runtime: scenario.runtime,
@@ -648,10 +652,10 @@ test("independent verifier rejects acceptance evidence that differs from the val
   }
 });
 
-test("independent verifier rejects test evidence whose commit did not change the test path", () => {
+test("independent verifier rejects test evidence whose commit did not change the test path", async () => {
   const scenario = createRunnerScenario("src/first/result.txt", 30, process.execPath, {}, true);
   try {
-    const result = runIndependentVerification({
+    const result = await runIndependentVerification({
       manifestValue: scenario.mission,
       policy: scenario.policy,
       runtime: scenario.runtime,
@@ -668,10 +672,10 @@ test("independent verifier rejects test evidence whose commit did not change the
   }
 });
 
-test("independent verifier does not collect final evidence before process-tree cancellation is acknowledged", () => {
-  const scenario = createRunnerScenario("src/first/result.txt", 2, process.execPath, { hangAfterAbort: true });
+test("independent verifier does not collect final evidence before process-tree cancellation is acknowledged", async () => {
+  const scenario = createRunnerScenario("src/first/result.txt", 3, process.execPath, { hangAfterAbort: true });
   try {
-    const result = runIndependentVerification({
+    const result = await runIndependentVerification({
       manifestValue: scenario.mission,
       policy: scenario.policy,
       runtime: scenario.runtime,
