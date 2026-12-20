@@ -4,7 +4,7 @@
   "baseCommit": "3874d70c9b23817731079027d122b88bf13a7f17",
   "changeId": "chg-0bc4519c-198d-4cc9-b12d-fc49db98dbe5",
   "revision": 7,
-  "digest": "sha256:83311c43a8b26b43341b1064f7fc3841aadeb5a208f87c4e69c1f3dfed9ca563",
+  "digest": "sha256:f183c77a876e701fb98d19ee534b8cce7066d5fb5b552c38977eb19c30ed4dbe",
   "paths": [
     {
       "path": "CONSTITUTION.md",
@@ -20,7 +20,7 @@
     },
     {
       "path": "docs/04-command-registry.md",
-      "sha256": "7e7ba1c4ad4e18ae1f6bdfca87694211264827c06ce620fcf764ed132679d3d9"
+      "sha256": "45cdd84fb6bb0d424a2559a7ef93ea2d756199b25d2602a69f646532ac028597"
     },
     {
       "path": "docs/05-workflows.md",

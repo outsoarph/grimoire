@@ -1,13 +1,20 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { createScopeApproval, type ApprovalEvaluationContext } from "../../packages/core/src/approval.ts";
 import { loadChange, type ChangeBundlePaths } from "../../packages/core/src/artifacts.ts";
-import { applyArchivePlan, archiveSpecPathForCapability, planArchive, type ArchivePlanRequest } from "../../packages/core/src/archive.ts";
+import {
+  applyArchivePlan,
+  archiveSpecPathForCapability,
+  planArchive,
+  recoverArchiveTransaction,
+  type ArchivePlanRequest,
+  type ArchiveTransactionJournal,
+} from "../../packages/core/src/archive.ts";
 import { runArchive } from "../../packages/cli/src/archive-runner.ts";
 import type { VerificationReport } from "../../packages/core/src/verification.ts";
 
@@ -194,6 +201,7 @@ test("archive apply preserves unrelated requirements and history while updating 
     assert.match(spec, /Given an archived change, then retain the earlier audit record\./);
     assert.ok(existsSync(join(root, ".grimoire/changes/archive/chg-22222222-2222-4222-8222-222222222222/proposal.md")));
     assert.ok(existsSync(join(root, ".grimoire/changes/archive/chg-22222222-2222-4222-8222-222222222222/tasks.json")));
+    assert.equal(existsSync(join(root, ".grimoire/.grim-archive-transaction.json")), false);
   });
 });
 
@@ -277,6 +285,97 @@ test("missing acceptance evidence and invalid redacted logs block the archive", 
   });
 });
 
+test("archived verification evidence omits unrecognized top-level and nested fields", () => {
+  withFixture(root => {
+    const request = structuredClone(createRequest(root)) as ArchivePlanRequest;
+    const report = request.verificationReports[0] as unknown as Record<string, unknown>;
+    report.privateNote = "top-level-secret-marker";
+    (report.checks as Array<Record<string, unknown>>)[0].debugOutput = "check-secret-marker";
+    (report.redactedLogs as Array<Record<string, unknown>>)[0].providerPayload = "log-secret-marker";
+    (report.acceptanceEvidence as Array<Record<string, unknown>>)[0].privateContext = "evidence-secret-marker";
+
+    const plan = planArchive(request);
+    const evidence = plan.writes.find(write => write.path.endsWith("/evidence/T001.json"))?.content;
+    assert.ok(evidence);
+    assert.match(evidence, /"redactedLogs"/);
+    assert.doesNotMatch(evidence, /secret-marker/);
+  });
+});
+
+test("archive recovery rolls back an interrupted partial update from its durable journal", () => {
+  withFixture(root => {
+    const path = archiveSpecPathForCapability("core");
+    const absolutePath = join(root, path);
+    const before = readFileSync(absolutePath);
+    const after = Buffer.from("Simulated archive write before process interruption.\n");
+    const transactionId = "11111111-1111-4111-8111-111111111111";
+    const journal: ArchiveTransactionJournal = {
+      schemaVersion: 1,
+      transactionId,
+      changeId: "chg-22222222-2222-4222-8222-222222222222",
+      writes: [{
+        path,
+        beforeSha256: createHash("sha256").update(before).digest("hex"),
+        beforeContentBase64: before.toString("base64"),
+        beforeMode: statSync(absolutePath).mode & 0o777,
+        afterSha256: createHash("sha256").update(after).digest("hex"),
+        afterMode: statSync(absolutePath).mode & 0o777,
+        temporaryPath: ".grimoire/specs/core/.grim-archive-" + transactionId + "-1.tmp",
+      }, {
+        path: ".grimoire/changes/archive/chg-22222222-2222-4222-8222-222222222222/proposal.md",
+        beforeSha256: null,
+        beforeContentBase64: null,
+        beforeMode: null,
+        afterSha256: createHash("sha256").update("Archived proposal.\n").digest("hex"),
+        afterMode: 0o644,
+        temporaryPath: ".grimoire/changes/archive/chg-22222222-2222-4222-8222-222222222222/.grim-archive-" + transactionId + "-2.tmp",
+      }],
+    };
+    writeFileSync(absolutePath, after);
+    const stagedDirectory = join(root, ".grimoire/changes/archive/chg-22222222-2222-4222-8222-222222222222");
+    mkdirSync(stagedDirectory, { recursive: true });
+    const stagedPath = join(stagedDirectory, ".grim-archive-" + transactionId + "-2.tmp");
+    writeFileSync(stagedPath, "Archived proposal.\n");
+    writeFileSync(join(root, ".grimoire/.grim-archive-transaction.json"), JSON.stringify(journal));
+
+    assert.equal(recoverArchiveTransaction(root), "rolled-back");
+    assert.deepEqual(readFileSync(absolutePath), before);
+    assert.equal(existsSync(stagedPath), false);
+    assert.equal(existsSync(join(root, ".grimoire/.grim-archive-transaction.json")), false);
+  });
+});
+
+test("archive recovery leaves a concurrent destination change intact and reports conflict", () => {
+  withFixture(root => {
+    const path = archiveSpecPathForCapability("core");
+    const absolutePath = join(root, path);
+    const before = readFileSync(absolutePath);
+    const after = Buffer.from("Planned archive write.\n");
+    const concurrent = Buffer.from("Concurrent user edit.\n");
+    const transactionId = "22222222-2222-4222-8222-222222222222";
+    const journal: ArchiveTransactionJournal = {
+      schemaVersion: 1,
+      transactionId,
+      changeId: "chg-22222222-2222-4222-8222-222222222222",
+      writes: [{
+        path,
+        beforeSha256: createHash("sha256").update(before).digest("hex"),
+        beforeContentBase64: before.toString("base64"),
+        beforeMode: statSync(absolutePath).mode & 0o777,
+        afterSha256: createHash("sha256").update(after).digest("hex"),
+        afterMode: statSync(absolutePath).mode & 0o777,
+        temporaryPath: ".grimoire/specs/core/.grim-archive-" + transactionId + "-1.tmp",
+      }],
+    };
+    writeFileSync(absolutePath, concurrent);
+    writeFileSync(join(root, ".grimoire/.grim-archive-transaction.json"), JSON.stringify(journal));
+
+    assert.throws(() => recoverArchiveTransaction(root), /ARCHIVE_RECOVERY_CONFLICT/);
+    assert.deepEqual(readFileSync(absolutePath), concurrent);
+    assert.equal(existsSync(join(root, ".grimoire/.grim-archive-transaction.json")), true);
+  });
+});
+
 test("CLI adapter checks the real Git ref and base snapshot before dry-run or apply", () => {
   withFixture(root => {
     mkdirSync(join(root, ".grimoire/specs/core"), { recursive: true });
@@ -297,8 +396,33 @@ test("CLI adapter checks the real Git ref and base snapshot before dry-run or ap
     assert.equal(preview.state, "planned");
     assert.deepEqual(preview.appliedPaths, []);
     assert.equal(existsSync(join(root, ".grimoire/changes/archive/chg-22222222-2222-4222-8222-222222222222/proposal.md")), false);
+
+    const transactionId = "33333333-3333-4333-8333-333333333333";
+    const interruptedSpecIndex = preview.plan.writes.findIndex(write => write.kind === "specification");
+    const journal: ArchiveTransactionJournal = {
+      schemaVersion: 1,
+      transactionId,
+      changeId: preview.plan.changeId,
+      writes: preview.plan.writes.map((write, index) => {
+        const target = join(root, write.path);
+        const exists = existsSync(target);
+        const before = exists ? readFileSync(target) : null;
+        return {
+          path: write.path,
+          beforeSha256: before ? createHash("sha256").update(before).digest("hex") : null,
+          beforeContentBase64: before ? before.toString("base64") : null,
+          beforeMode: exists ? statSync(target).mode & 0o777 : null,
+          afterSha256: write.contentSha256,
+          afterMode: exists ? statSync(target).mode & 0o777 : 0o644,
+          temporaryPath: write.path.slice(0, write.path.lastIndexOf("/") + 1) + ".grim-archive-" + transactionId + "-" + String(index + 1) + ".tmp",
+        };
+      }),
+    };
+    writeFileSync(join(root, preview.plan.writes[interruptedSpecIndex].path), preview.plan.writes[interruptedSpecIndex].content);
+    writeFileSync(join(root, ".grimoire/.grim-archive-transaction.json"), JSON.stringify(journal));
     const applied = runArchive(request, false);
     assert.equal(applied.state, "applied");
     assert.ok(applied.appliedPaths.includes(".grimoire/specs/core/spec.md"));
+    assert.equal(existsSync(join(root, ".grimoire/.grim-archive-transaction.json")), false);
   });
 });

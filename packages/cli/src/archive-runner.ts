@@ -1,5 +1,12 @@
 import { spawnSync } from "node:child_process";
-import { applyArchivePlan, archiveSpecPathForCapability, planArchive, type ArchivePlan, type ArchivePlanRequest } from "../../core/src/archive.ts";
+import {
+  applyArchivePlan,
+  archiveSpecPathForCapability,
+  planArchive,
+  recoverArchiveTransaction,
+  type ArchivePlan,
+  type ArchivePlanRequest,
+} from "../../core/src/archive.ts";
 import { loadChange } from "../../core/src/artifacts.ts";
 
 const FULL_SHA = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
@@ -69,6 +76,7 @@ function validateCurrentState(request: ArchivePlanRequest): string {
 
 /** Validate Git's exact evaluated state before preparing or applying the final integration plan. */
 export function runArchive(request: ArchivePlanRequest, dryRun = true): ArchiveRunnerResult {
+  if (!dryRun) recoverArchiveTransaction(request.root);
   validateCurrentState(request);
   const plan = planArchive(request);
   if (dryRun) {

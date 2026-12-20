@@ -5,12 +5,15 @@ import {
   fstatSync,
   fsyncSync,
   linkSync,
+  lstatSync,
   openSync,
   readFileSync,
+  rmdirSync,
   renameSync,
   unlinkSync,
   writeFileSync,
 } from "node:fs";
+import { hostname } from "node:os";
 import { isAbsolute } from "node:path";
 import { evaluateScopeApproval, type ApprovalEvaluationContext } from "./approval.ts";
 import {
@@ -35,6 +38,27 @@ import type { VerificationReport } from "./verification.ts";
 
 const FULL_SHA = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
 const DIGEST = /^sha256:[0-9a-f]{64}$/;
+const ARCHIVE_TRANSACTION_PATH = ".grimoire/.grim-archive-transaction.json";
+const ARCHIVE_LOCK_PATH = ".grimoire/.grim-archive-lock";
+
+export interface ArchiveTransactionJournalWrite {
+  path: string;
+  beforeSha256: string | null;
+  beforeContentBase64: string | null;
+  beforeMode: number | null;
+  afterSha256: string;
+  afterMode: number;
+  temporaryPath: string;
+}
+
+export interface ArchiveTransactionJournal {
+  schemaVersion: 1;
+  transactionId: string;
+  changeId: string;
+  writes: readonly ArchiveTransactionJournalWrite[];
+}
+
+export type ArchiveTransactionRecovery = "none" | "completed" | "rolled-back";
 
 export class ArchiveValidationError extends Error {
   constructor(message: string) {
@@ -94,6 +118,8 @@ export interface ArchiveApplyResult {
 interface FileSnapshot {
   content: Buffer;
   mode: number;
+  dev: bigint;
+  ino: bigint;
 }
 
 function fail(code: string, message: string): never {
@@ -444,6 +470,79 @@ function jsonText(value: unknown): string {
   }
 }
 
+function canonicalVerificationReport(report: VerificationReport): VerificationReport {
+  const checks = report.checks.map(check => ({
+    runId: check.runId,
+    baseCommit: check.baseCommit,
+    evaluatedRef: check.evaluatedRef,
+    checkId: check.checkId,
+    step: check.step,
+    commandDigest: check.commandDigest,
+    status: check.status,
+    startedAt: check.startedAt,
+    finishedAt: check.finishedAt,
+    observedAt: check.observedAt,
+    exitCode: check.exitCode,
+    ...(check.redactedLogRef === undefined ? {} : { redactedLogRef: check.redactedLogRef }),
+    ...(check.reason === undefined ? {} : { reason: check.reason }),
+  }));
+  const testFirstEvidence = report.testFirstEvidence?.kind === "test-first"
+    ? {
+        kind: report.testFirstEvidence.kind,
+        testCommit: report.testFirstEvidence.testCommit,
+        testPath: report.testFirstEvidence.testPath,
+        implementationCommit: report.testFirstEvidence.implementationCommit,
+        implementationPath: report.testFirstEvidence.implementationPath,
+      }
+    : report.testFirstEvidence?.kind === "reviewed-exception"
+      ? {
+          kind: report.testFirstEvidence.kind,
+          reviewer: report.testFirstEvidence.reviewer,
+          reason: report.testFirstEvidence.reason,
+          reviewRef: report.testFirstEvidence.reviewRef,
+        }
+      : undefined;
+  return {
+    schemaVersion: report.schemaVersion,
+    runId: report.runId,
+    changeId: report.changeId,
+    taskId: report.taskId,
+    approvalDigest: report.approvalDigest,
+    baseCommit: report.baseCommit,
+    reviewedRef: report.reviewedRef,
+    evaluatedRef: report.evaluatedRef,
+    startedAt: report.startedAt,
+    completedAt: report.completedAt,
+    automatedStatus: report.automatedStatus,
+    readyForHumanReview: report.readyForHumanReview,
+    humanAcceptance: {
+      status: report.humanAcceptance.status,
+      evaluatedRef: report.humanAcceptance.evaluatedRef,
+    },
+    checks,
+    redactedLogs: report.redactedLogs.map(log => ({ ref: log.ref, redacted: log.redacted, content: log.content })),
+    changedPaths: [...report.changedPaths],
+    writePaths: [...report.writePaths],
+    outOfScopePaths: [...report.outOfScopePaths],
+    evaluatedTreeClean: report.evaluatedTreeClean,
+    scopeDiffVerified: report.scopeDiffVerified,
+    verificationDeadlineMet: report.verificationDeadlineMet,
+    acceptanceCriteria: report.acceptanceCriteria.map(item => ({ criterionId: item.criterionId, evidenceType: item.evidenceType })),
+    acceptanceEvidence: report.acceptanceEvidence.map(item => ({
+      criterionId: item.criterionId,
+      evidenceType: item.evidenceType,
+      evidenceRefs: [...item.evidenceRefs],
+    })),
+    ...(testFirstEvidence === undefined ? {} : { testFirstEvidence }),
+    testFirstEvidenceValidated: report.testFirstEvidenceValidated,
+    blockers: report.blockers.map(blocker => ({
+      code: blocker.code,
+      message: blocker.message,
+      ...(blocker.references === undefined ? {} : { references: [...blocker.references] }),
+    })),
+  };
+}
+
 function planWrite(root: string, path: string, kind: ArchivePlanWrite["kind"], content: string): ArchivePlanWrite | null {
   const existing = readOptionalFile(root, path);
   const contentHash = sha256(content);
@@ -618,7 +717,7 @@ export function planArchive(request: ArchivePlanRequest): ArchivePlan {
   }
   for (const report of [...request.verificationReports].sort((a, b) => a.taskId.localeCompare(b.taskId))) {
     const destination = archiveDirectory + "/evidence/" + report.taskId + ".json";
-    const write = planWrite(root, destination, "archive-artifact", jsonText(report));
+    const write = planWrite(root, destination, "archive-artifact", jsonText(canonicalVerificationReport(report)));
     if (write) plannedWrites.push(write);
     else unchangedPaths.push(destination);
   }
@@ -655,8 +754,8 @@ export function planArchive(request: ArchivePlanRequest): ArchivePlan {
   };
 }
 
-function writeTemporaryFile(parent: SecureParentHandle, content: Buffer | string, mode: number): string {
-  const tempPath = secureDescriptorChildPath(parent.directoryFd, parent.leaf + ".grim-archive-" + randomUUID());
+function writeTemporaryFile(parent: SecureParentHandle, name: string, content: Buffer | string, mode: number): string {
+  const tempPath = secureDescriptorChildPath(parent.directoryFd, name);
   let fd: number | undefined;
   try {
     fd = openSync(tempPath, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW, mode);
@@ -692,7 +791,7 @@ function readAt(parent: SecureParentHandle, path: string, optional = false): Fil
         before.mtimeNs !== after.mtimeNs || before.ctimeNs !== after.ctimeNs) {
       fail("ARCHIVE_PATH_CHANGED", "Archive file changed while it was read: " + path + ".");
     }
-    return { content, mode: Number(before.mode & 0o777n) };
+    return { content, mode: Number(before.mode & 0o777n), dev: before.dev, ino: before.ino };
   } catch (error) {
     if (error instanceof ArchiveValidationError) throw error;
     fail("ARCHIVE_PATH_READ_FAILED", error instanceof Error ? error.message : "Unable to read archive file: " + path + ".");
@@ -713,8 +812,342 @@ function currentHash(root: string, path: string): string | null {
   return current ? sha256(current.content) : null;
 }
 
-/** Revalidate approval inputs and apply a previously planned archive through pinned parent descriptors. */
+function errno(error: unknown, code: string): boolean {
+  return typeof error === "object" && error !== null && "code" in error && error.code === code;
+}
+
+function record(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function exactKeys(value: Record<string, unknown>, keys: readonly string[]): boolean {
+  const actual = Object.keys(value).sort();
+  const expected = [...keys].sort();
+  return actual.length === expected.length && actual.every((key, index) => key === expected[index]);
+}
+
+function siblingPath(path: string, name: string): string {
+  const slash = path.lastIndexOf("/");
+  return slash < 0 ? name : path.slice(0, slash + 1) + name;
+}
+
+function siblingName(path: string): string {
+  const slash = path.lastIndexOf("/");
+  return slash < 0 ? path : path.slice(slash + 1);
+}
+
+function archiveOutputPath(path: string, changeId: string): boolean {
+  if (/^\.grimoire\/specs\/[a-z0-9][a-z0-9-]*\/spec\.md$/.test(path)) return true;
+  const prefix = ".grimoire/changes/archive/" + changeId + "/";
+  if (!path.startsWith(prefix)) return false;
+  const artifact = path.slice(prefix.length);
+  return ["change.json", "proposal.md", "baseline.md", "design.md", "plan.md", "tasks.json", "acceptance.json"].includes(artifact) ||
+    /^deltas\/\d{2}-[a-z0-9][a-z0-9-]*-delta\.md$/.test(artifact) ||
+    /^evidence\/T[A-Za-z0-9_-]+\.json$/.test(artifact);
+}
+
+function parseTransactionJournal(content: Buffer): ArchiveTransactionJournal {
+  let parsed: unknown;
+  try { parsed = JSON.parse(content.toString("utf8")); } catch { fail("ARCHIVE_RECOVERY_INVALID", "Archive recovery journal is not valid JSON."); }
+  if (!record(parsed) || !exactKeys(parsed, ["schemaVersion", "transactionId", "changeId", "writes"]) ||
+      parsed.schemaVersion !== 1 || typeof parsed.transactionId !== "string" ||
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(parsed.transactionId) ||
+      typeof parsed.changeId !== "string" || !/^chg-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(parsed.changeId) ||
+      !Array.isArray(parsed.writes) || parsed.writes.length === 0) {
+    fail("ARCHIVE_RECOVERY_INVALID", "Archive recovery journal has an unsupported shape.");
+  }
+  const paths = new Set<string>();
+  const writes: ArchiveTransactionJournalWrite[] = [];
+  for (const [index, value] of parsed.writes.entries()) {
+    if (!record(value) || !exactKeys(value, ["path", "beforeSha256", "beforeContentBase64", "beforeMode", "afterSha256", "afterMode", "temporaryPath"]) ||
+        typeof value.path !== "string" || typeof value.temporaryPath !== "string" ||
+        !(value.beforeSha256 === null || /^[0-9a-f]{64}$/.test(String(value.beforeSha256))) ||
+        !(value.afterSha256 && /^[0-9a-f]{64}$/.test(String(value.afterSha256))) ||
+        !(value.beforeContentBase64 === null || typeof value.beforeContentBase64 === "string") ||
+        !(value.beforeMode === null || Number.isSafeInteger(value.beforeMode)) || !Number.isSafeInteger(value.afterMode)) {
+      fail("ARCHIVE_RECOVERY_INVALID", "Archive recovery journal contains a malformed write entry.");
+    }
+    const path = safeRelativePath(value.path, "Archive recovery destination");
+    if (!archiveOutputPath(path, parsed.changeId) || paths.has(path)) {
+      fail("ARCHIVE_RECOVERY_INVALID", "Archive recovery journal contains an unauthorized or duplicate destination: " + path + ".");
+    }
+    paths.add(path);
+    const temporaryPath = siblingPath(path, ".grim-archive-" + parsed.transactionId + "-" + String(index + 1) + ".tmp");
+    if (value.temporaryPath !== temporaryPath) fail("ARCHIVE_RECOVERY_INVALID", "Archive recovery journal contains an invalid staging path.");
+    if (value.beforeSha256 === null) {
+      if (value.beforeContentBase64 !== null || value.beforeMode !== null) {
+        fail("ARCHIVE_RECOVERY_INVALID", "Archive recovery journal has inconsistent absent-file metadata.");
+      }
+    } else {
+      if (typeof value.beforeContentBase64 !== "string" || !Number.isSafeInteger(value.beforeMode) ||
+          (value.beforeMode as number) < 0 || (value.beforeMode as number) > 0o777) {
+        fail("ARCHIVE_RECOVERY_INVALID", "Archive recovery journal has invalid before-image metadata.");
+      }
+      const before = Buffer.from(value.beforeContentBase64, "base64");
+      if (before.toString("base64") !== value.beforeContentBase64 || sha256(before) !== value.beforeSha256) {
+        fail("ARCHIVE_RECOVERY_INVALID", "Archive recovery journal before-image digest does not match.");
+      }
+    }
+    if ((value.afterMode as number) < 0 || (value.afterMode as number) > 0o777 ||
+        value.beforeSha256 === value.afterSha256) {
+      fail("ARCHIVE_RECOVERY_INVALID", "Archive recovery journal has invalid after-image metadata.");
+    }
+    writes.push(value as unknown as ArchiveTransactionJournalWrite);
+  }
+  return {
+    schemaVersion: 1,
+    transactionId: parsed.transactionId,
+    changeId: parsed.changeId,
+    writes,
+  };
+}
+
+interface ArchiveLockRecord {
+  schemaVersion: 1;
+  pid: number;
+  hostname: string;
+  token: string;
+}
+
+function parseArchiveLock(content: Buffer): ArchiveLockRecord | null {
+  try {
+    const parsed: unknown = JSON.parse(content.toString("utf8"));
+    if (!record(parsed) || !exactKeys(parsed, ["schemaVersion", "pid", "hostname", "token"]) ||
+        parsed.schemaVersion !== 1 || !Number.isSafeInteger(parsed.pid) || (parsed.pid as number) < 1 ||
+        typeof parsed.hostname !== "string" || parsed.hostname.length === 0 ||
+        typeof parsed.token !== "string" || parsed.token.length < 16) return null;
+    return parsed as unknown as ArchiveLockRecord;
+  } catch {
+    return null;
+  }
+}
+
+function acquireArchiveLock(root: string): () => void {
+  const parent = openSecureParent(root, ARCHIVE_LOCK_PATH);
+  if (!parent) fail("ARCHIVE_ROOT_INVALID", "The project control directory is unavailable.");
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const token = randomUUID();
+    const lockContent = JSON.stringify({ schemaVersion: 1, pid: process.pid, hostname: hostname(), token }) + "\n";
+    const tempName = ".grim-archive-lock-" + token + ".tmp";
+    const tempPath = writeTemporaryFile(parent, tempName, lockContent, 0o600);
+    let acquired = false;
+    try {
+      try {
+        linkSync(tempPath, parent.leafPath);
+        acquired = true;
+      } catch (error) {
+        if (!errno(error, "EEXIST")) throw error;
+        const existing = readAt(parent, ARCHIVE_LOCK_PATH, true);
+        if (!existing) {
+          try { unlinkSync(tempPath); } catch { /* no temp file remains */ }
+          continue;
+        }
+        const lock = parseArchiveLock(existing.content);
+        if (!lock || lock.hostname !== hostname()) fail("ARCHIVE_BUSY", "Another archive transaction owns the project lock.");
+        let stale = false;
+        try { process.kill(lock.pid, 0); } catch (killError) { stale = errno(killError, "ESRCH"); }
+        if (!stale) fail("ARCHIVE_BUSY", "Another archive transaction is already running.");
+        const current = lstatSync(parent.leafPath, { bigint: true });
+        if (current.dev !== existing.dev || current.ino !== existing.ino || !current.isFile()) {
+          try { unlinkSync(tempPath); } catch { /* no temp file remains */ }
+          continue;
+        }
+        unlinkSync(parent.leafPath);
+        unlinkSync(tempPath);
+        fsyncSync(parent.directoryFd);
+        continue;
+      }
+      unlinkSync(tempPath);
+      fsyncSync(parent.directoryFd);
+      const installed = readAt(parent, ARCHIVE_LOCK_PATH);
+      if (!installed || installed.content.toString("utf8") !== lockContent) {
+        fail("ARCHIVE_BUSY", "The archive transaction lock changed while it was acquired.");
+      }
+      let released = false;
+      return () => {
+        if (released) return;
+        released = true;
+        try {
+          const current = readAt(parent, ARCHIVE_LOCK_PATH, true);
+          if (current && current.dev === installed.dev && current.ino === installed.ino && current.content.toString("utf8") === lockContent) {
+            unlinkSync(parent.leafPath);
+            fsyncSync(parent.directoryFd);
+          }
+        } catch { /* stale locks are removed by the next invocation after checking the owning PID */ }
+        finally { parent.close(); }
+      };
+    } catch (error) {
+      try { unlinkSync(tempPath); } catch { /* already removed */ }
+      if (acquired) {
+        try { unlinkSync(parent.leafPath); } catch { /* lock path already changed */ }
+      }
+      parent.close();
+      if (error instanceof ArchiveValidationError) throw error;
+      fail("ARCHIVE_LOCK_FAILED", "Unable to acquire the archive transaction lock.");
+    }
+  }
+  parent.close();
+  fail("ARCHIVE_BUSY", "The archive transaction lock changed while stale ownership was being cleared.");
+}
+
+function createTransactionJournal(root: string, journal: ArchiveTransactionJournal): void {
+  const parent = openSecureParent(root, ARCHIVE_TRANSACTION_PATH);
+  if (!parent) fail("ARCHIVE_ROOT_INVALID", "The project control directory is unavailable.");
+  const tempName = ".grim-archive-journal-" + journal.transactionId + ".tmp";
+  const tempPath = writeTemporaryFile(parent, tempName, jsonText(journal), 0o600);
+  try {
+    try {
+      linkSync(tempPath, parent.leafPath);
+    } catch (error) {
+      if (errno(error, "EEXIST")) fail("ARCHIVE_RECOVERY_REQUIRED", "A prior archive transaction must be recovered before applying another.");
+      throw error;
+    }
+    unlinkSync(tempPath);
+    fsyncSync(parent.directoryFd);
+  } finally {
+    try { unlinkSync(tempPath); } catch { /* link cleanup already completed */ }
+    parent.close();
+  }
+}
+
+function currentSnapshot(root: string, path: string): FileSnapshot | null {
+  const parent = openSecureParent(root, path);
+  if (!parent) return null;
+  try { return readAt(parent, path, true); } finally { parent.close(); }
+}
+
+function matchesBefore(entry: ArchiveTransactionJournalWrite, current: FileSnapshot | null): boolean {
+  if (entry.beforeSha256 === null) return current === null;
+  return current !== null && sha256(current.content) === entry.beforeSha256 && current.mode === entry.beforeMode;
+}
+
+function matchesAfter(entry: ArchiveTransactionJournalWrite, current: FileSnapshot | null): boolean {
+  return current !== null && sha256(current.content) === entry.afterSha256 && current.mode === entry.afterMode;
+}
+
+function unlinkSecureProjectFile(root: string, path: string): void {
+  const parent = openSecureParent(root, path);
+  if (!parent) return;
+  try {
+    const current = readAt(parent, path, true);
+    if (!current) return;
+    const pathInfo = lstatSync(parent.leafPath, { bigint: true });
+    if (pathInfo.isSymbolicLink() || !pathInfo.isFile() || pathInfo.dev !== current.dev || pathInfo.ino !== current.ino ||
+        !secureParentMatches(root, path, parent.directoryFd)) {
+      fail("ARCHIVE_RECOVERY_CONFLICT", "A transaction staging file changed during cleanup: " + path + ".");
+    }
+    unlinkSync(parent.leafPath);
+    fsyncSync(parent.directoryFd);
+  } finally {
+    parent.close();
+  }
+}
+
+function removeTransactionJournal(root: string, transactionId: string): void {
+  const parent = openSecureParent(root, ARCHIVE_TRANSACTION_PATH);
+  if (!parent) return;
+  try {
+    const current = readAt(parent, ARCHIVE_TRANSACTION_PATH, true);
+    if (!current) return;
+    const journal = parseTransactionJournal(current.content);
+    if (journal.transactionId !== transactionId || !secureParentMatches(root, ARCHIVE_TRANSACTION_PATH, parent.directoryFd)) {
+      fail("ARCHIVE_RECOVERY_CONFLICT", "The archive recovery journal changed during cleanup.");
+    }
+    const pathInfo = lstatSync(parent.leafPath, { bigint: true });
+    if (pathInfo.isSymbolicLink() || !pathInfo.isFile() || pathInfo.dev !== current.dev || pathInfo.ino !== current.ino) {
+      fail("ARCHIVE_RECOVERY_CONFLICT", "The archive recovery journal changed during cleanup.");
+    }
+    unlinkSync(parent.leafPath);
+    fsyncSync(parent.directoryFd);
+  } finally {
+    parent.close();
+  }
+}
+
+function recoverArchiveTransactionUnlocked(root: string, completeIfAllApplied: boolean): ArchiveTransactionRecovery {
+  const snapshot = readSecureProjectFile(root, ARCHIVE_TRANSACTION_PATH, true);
+  if (!snapshot) return "none";
+  const journal = parseTransactionJournal(snapshot.content);
+  const current = journal.writes.map(entry => currentSnapshot(root, entry.path));
+  const before = journal.writes.map((entry, index) => matchesBefore(entry, current[index]));
+  const after = journal.writes.map((entry, index) => matchesAfter(entry, current[index]));
+  if (before.some((isBefore, index) => !isBefore && !after[index])) {
+    fail("ARCHIVE_RECOVERY_CONFLICT", "A destination changed outside the interrupted archive transaction; the journal was preserved.");
+  }
+  const allApplied = after.every(Boolean);
+  if (allApplied && completeIfAllApplied) {
+    for (const entry of journal.writes) unlinkSecureProjectFile(root, entry.temporaryPath);
+    removeTransactionJournal(root, journal.transactionId);
+    return "completed";
+  }
+
+  for (let index = journal.writes.length - 1; index >= 0; index -= 1) {
+    const entry = journal.writes[index];
+    if (before[index]) continue;
+    const parent = openSecureParent(root, entry.path);
+    if (!parent) fail("ARCHIVE_RECOVERY_CONFLICT", "A destination parent disappeared during archive recovery.");
+    try {
+      const latest = readAt(parent, entry.path, true);
+      if (matchesBefore(entry, latest)) continue;
+      if (!matchesAfter(entry, latest)) fail("ARCHIVE_RECOVERY_CONFLICT", "A destination changed during archive recovery: " + entry.path + ".");
+      if (entry.beforeSha256 === null) {
+        const pathInfo = lstatSync(parent.leafPath, { bigint: true });
+        if (pathInfo.dev !== latest!.dev || pathInfo.ino !== latest!.ino || !secureParentMatches(root, entry.path, parent.directoryFd)) {
+          fail("ARCHIVE_RECOVERY_CONFLICT", "A destination changed during archive recovery: " + entry.path + ".");
+        }
+        unlinkSync(parent.leafPath);
+        fsyncSync(parent.directoryFd);
+      } else {
+        const recoveryName = ".grim-archive-" + journal.transactionId + "-" + String(index + 1) + ".rollback.tmp";
+        const recoveryPath = siblingPath(entry.path, recoveryName);
+        unlinkSecureProjectFile(root, recoveryPath);
+        const original = Buffer.from(entry.beforeContentBase64!, "base64");
+        const tempPath = writeTemporaryFile(parent, recoveryName, original, entry.beforeMode!);
+        const confirm = readAt(parent, entry.path, true);
+        if (!matchesAfter(entry, confirm) || !secureParentMatches(root, entry.path, parent.directoryFd)) {
+          try { unlinkSync(tempPath); } catch { /* already removed */ }
+          fail("ARCHIVE_RECOVERY_CONFLICT", "A destination changed during archive recovery: " + entry.path + ".");
+        }
+        renameSync(tempPath, parent.leafPath);
+        fsyncSync(parent.directoryFd);
+      }
+    } finally {
+      parent.close();
+    }
+  }
+  for (const entry of journal.writes) {
+    unlinkSecureProjectFile(root, entry.temporaryPath);
+    unlinkSecureProjectFile(root, siblingPath(entry.path, ".grim-archive-" + journal.transactionId + "-" + String(journal.writes.indexOf(entry) + 1) + ".rollback.tmp"));
+  }
+  removeTransactionJournal(root, journal.transactionId);
+  return "rolled-back";
+}
+
+/** Recover a transaction left by a terminated archive apply, preserving any destination changed outside that transaction. */
+export function recoverArchiveTransaction(root: string): ArchiveTransactionRecovery {
+  const release = acquireArchiveLock(root);
+  try { return recoverArchiveTransactionUnlocked(root, true); }
+  finally { release(); }
+}
+
+function sameOriginalSnapshot(current: FileSnapshot | null, before: FileSnapshot | null): boolean {
+  if (before === null) return current === null;
+  return current !== null && current.dev === before.dev && current.ino === before.ino &&
+    current.mode === before.mode && sha256(current.content) === sha256(before.content);
+}
+
+/** Revalidate approval inputs and apply a previously planned archive through a durable, recoverable transaction. */
 export function applyArchivePlan(request: ArchivePlanRequest, plan: ArchivePlan): ArchiveApplyResult {
+  const release = acquireArchiveLock(request.root);
+  try {
+    recoverArchiveTransactionUnlocked(request.root, true);
+    return applyArchivePlanLocked(request, plan);
+  } finally {
+    release();
+  }
+}
+
+function applyArchivePlanLocked(request: ArchivePlanRequest, plan: ArchivePlan): ArchiveApplyResult {
   if (plan.schemaVersion !== 1 || !FULL_SHA.test(plan.baseCommit) || !FULL_SHA.test(plan.evaluatedRef) || !DIGEST.test(plan.approvalDigest)) {
     fail("ARCHIVE_PLAN_INVALID", "The archive plan is malformed or not bound to reviewed evidence.");
   }
@@ -739,11 +1172,41 @@ export function applyArchivePlan(request: ArchivePlanRequest, plan: ArchivePlan)
     }
   }
   if (!boundInputsMatch(root, plan)) fail("ARCHIVE_INPUT_STALE", "Approval-bound inputs changed after archive planning; no files were written.");
+  if (plan.writes.length === 0) return { applied: [], unchanged: [...plan.unchangedPaths] };
 
-  const createdDirectories: CreatedSecureDirectory[] = [];
-  const temporary = new Map<string, string>();
-  const parents = new Map<string, SecureParentHandle>();
+  const transactionId = randomUUID();
   const original = new Map<string, FileSnapshot | null>();
+  for (const write of plan.writes) {
+    const parent = openSecureParent(root, write.path);
+    let current: FileSnapshot | null = null;
+    if (parent) {
+      try { current = readAt(parent, write.path, true); } finally { parent.close(); }
+    }
+    if ((current ? sha256(current.content) : null) !== write.expectedSha256) {
+      fail("ARCHIVE_PLAN_STALE", "The file changed before archive journaling; no files were written: " + write.path + ".");
+    }
+    original.set(write.path, current);
+  }
+  const journal: ArchiveTransactionJournal = {
+    schemaVersion: 1,
+    transactionId,
+    changeId: plan.changeId,
+    writes: plan.writes.map((write, index) => {
+      const before = original.get(write.path) ?? null;
+      return {
+        path: write.path,
+        beforeSha256: before ? sha256(before.content) : null,
+        beforeContentBase64: before ? before.content.toString("base64") : null,
+        beforeMode: before?.mode ?? null,
+        afterSha256: write.contentSha256,
+        afterMode: before?.mode ?? 0o644,
+        temporaryPath: siblingPath(write.path, ".grim-archive-" + transactionId + "-" + String(index + 1) + ".tmp"),
+      };
+    }),
+  };
+  createTransactionJournal(root, journal);
+  const createdDirectories: CreatedSecureDirectory[] = [];
+  const parents = new Map<string, SecureParentHandle>();
   const applied: string[] = [];
   try {
     for (const write of plan.writes) {
@@ -754,22 +1217,28 @@ export function applyArchivePlan(request: ArchivePlanRequest, plan: ArchivePlan)
         fail("ARCHIVE_PATH_CHANGED", "Archive parent changed while it was opened: " + write.path + ".");
       }
       const current = readAt(parent, write.path, true);
-      if ((current ? sha256(current.content) : null) !== write.expectedSha256) {
-        fail("ARCHIVE_PLAN_STALE", "The file changed before archive staging: " + write.path + ".");
+      if (!sameOriginalSnapshot(current, original.get(write.path) ?? null)) {
+        fail("ARCHIVE_PLAN_STALE", "The destination inode or bytes changed before archive staging: " + write.path + ".");
       }
-      original.set(write.path, current);
-      temporary.set(write.path, writeTemporaryFile(parent, write.content, current?.mode ?? 0o644));
+      const entry = journal.writes.find(value => value.path === write.path)!;
+      writeTemporaryFile(parent, siblingName(entry.temporaryPath), write.content, entry.afterMode);
     }
-    for (const write of plan.writes) {
+    for (let index = 0; index < plan.writes.length; index += 1) {
+      const write = plan.writes[index];
       const parent = parents.get(write.path)!;
       if (!secureParentMatches(root, write.path, parent.directoryFd)) {
         fail("ARCHIVE_PATH_CHANGED", "Archive parent changed during apply: " + write.path + ".");
       }
       const current = readAt(parent, write.path, true);
-      if ((current ? sha256(current.content) : null) !== write.expectedSha256) {
-        fail("ARCHIVE_PLAN_STALE", "The file changed during archive apply: " + write.path + ".");
+      if (!sameOriginalSnapshot(current, original.get(write.path) ?? null)) {
+        fail("ARCHIVE_PLAN_STALE", "The destination inode or bytes changed during archive apply: " + write.path + ".");
       }
-      const temp = temporary.get(write.path)!;
+      const entry = journal.writes[index];
+      const temp = secureDescriptorChildPath(parent.directoryFd, siblingName(entry.temporaryPath));
+      const latest = readAt(parent, write.path, true);
+      if (!sameOriginalSnapshot(latest, original.get(write.path) ?? null)) {
+        fail("ARCHIVE_PLAN_STALE", "The destination inode changed immediately before replacement: " + write.path + ".");
+      }
       if (write.expectedSha256 === null) {
         linkSync(temp, parent.leafPath);
         applied.push(write.path);
@@ -778,46 +1247,23 @@ export function applyArchivePlan(request: ArchivePlanRequest, plan: ArchivePlan)
         renameSync(temp, parent.leafPath);
         applied.push(write.path);
       }
-      temporary.delete(write.path);
-    }
-    if (!boundInputsMatch(root, plan)) fail("ARCHIVE_INPUT_STALE", "Approval-bound inputs changed during archive apply.");
-  } catch (reason) {
-    const rollbackErrors: string[] = [];
-    for (const path of [...applied].reverse()) {
-      try {
-        const parent = parents.get(path)!;
-        if (!secureParentMatches(root, path, parent.directoryFd)) {
-          rollbackErrors.push(path + " parent changed during rollback");
-          continue;
-        }
-        const backup = original.get(path);
-        if (!backup) {
-          const current = readAt(parent, path, true);
-          if (current && sha256(current.content) === plan.writes.find(write => write.path === path)?.contentSha256) unlinkSync(parent.leafPath);
-        } else {
-          const current = readAt(parent, path, true);
-          if (!current || sha256(current.content) !== plan.writes.find(write => write.path === path)?.contentSha256) {
-            rollbackErrors.push(path + " changed during rollback");
-            continue;
-          }
-          const temp = writeTemporaryFile(parent, backup.content, backup.mode);
-          renameSync(temp, parent.leafPath);
-        }
-      } catch {
-        rollbackErrors.push(path);
+      if (!matchesAfter(entry, readAt(parent, write.path))) {
+        fail("ARCHIVE_PATH_CHANGED", "The destination changed during archive replacement: " + write.path + ".");
       }
     }
-    for (const [path, temp] of temporary) {
-      try {
-        const parent = parents.get(path);
-        if (parent) unlinkSync(temp);
-      } catch { /* already removed */ }
-    }
+    if (!boundInputsMatch(root, plan)) fail("ARCHIVE_INPUT_STALE", "Approval-bound inputs changed during archive apply.");
+    removeTransactionJournal(root, transactionId);
+  } catch (reason) {
+    let rollbackFailure: unknown;
+    try { recoverArchiveTransactionUnlocked(root, false); } catch (error) { rollbackFailure = error; }
     for (const directory of [...createdDirectories].reverse()) {
       try { rmdirSync(secureDescriptorChildPath(directory.parentFd, directory.name)); } catch { /* only empty directories can be removed */ }
     }
     const message = reason instanceof Error ? reason.message : "Archive apply failed.";
-    if (rollbackErrors.length) fail("ARCHIVE_ROLLBACK_FAILED", message + " Rollback also failed for: " + rollbackErrors.join(", ") + ".");
+    if (rollbackFailure) {
+      const recoveryMessage = rollbackFailure instanceof Error ? rollbackFailure.message : "Archive recovery failed.";
+      fail("ARCHIVE_ROLLBACK_FAILED", message + " The recovery journal was preserved: " + recoveryMessage);
+    }
     if (reason instanceof ArchiveValidationError) throw reason;
     fail("ARCHIVE_APPLY_FAILED", message + " All applied files were rolled back.");
   } finally {
