@@ -199,10 +199,11 @@ test("archive apply preserves unrelated requirements and history while updating 
 
 test("baseline conflict blocks planning before any archive file is created", () => {
   withFixture(root => {
+    const request = createRequest(root);
     const specPath = join(root, archiveSpecPathForCapability("core"));
     writeFileSync(specPath, readFileSync(specPath, "utf8").replace("Initial baseline", "Concurrent baseline"));
     const archiveDirectory = ".grimoire/changes/archive/chg-22222222-2222-4222-8222-222222222222";
-    assert.throws(() => planArchive(createRequest(root)), /ARCHIVE_BASE_CONFLICT/);
+    assert.throws(() => planArchive(request), /ARCHIVE_BASE_CONFLICT/);
     assert.equal(existsSync(join(root, archiveDirectory)), false);
   });
 });
