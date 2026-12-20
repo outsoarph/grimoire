@@ -25,7 +25,7 @@ export type MissionRunResult =
       indeterminate?: boolean;
     };
 
-type CheckResolution =
+export type CheckResolution =
   | { ok: true; commands: RuntimeCheckCommand[] }
   | { ok: false; code: string; message: string };
 
@@ -88,7 +88,7 @@ function validCapabilities(value: unknown, mission: MissionManifest, timeoutMs: 
     bindingMatches(capabilities.binding, runtimeMissionBinding(mission, timeoutMs));
 }
 
-function resolveCheckCommands(mission: MissionManifest, policy: MissionPolicyContext): CheckResolution {
+export function resolveCheckCommands(mission: MissionManifest, policy: MissionPolicyContext): CheckResolution {
   const commands: RuntimeCheckCommand[] = [];
   const definitions = policy.approvalContext.trustedCheckDefinitions;
   for (const checkId of mission.checks) {

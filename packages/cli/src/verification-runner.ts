@@ -3,12 +3,12 @@ import { realpathSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { createVerificationReport, type ExpectedVerificationCheck, type RedactedLogEvidence, type TestFirstEvidence, type VerificationAcceptanceCriterion, type VerificationAcceptanceEvidence, type VerificationCheckEvidence, type VerificationReport } from "../../core/src/verification.ts";
 import { validateMissionManifest, type MissionManifest, type MissionPolicyContext } from "../../core/src/mission.ts";
+import { resolveCheckCommands } from "./mission-runner.ts";
 import type { RuntimeCheckCommand } from "../../core/src/runtime.ts";
 import { matchesWriteScope } from "../../core/src/artifacts.ts";
 import { listWorktreeChangedPaths, WorktreeError } from "../../git/src/worktree.ts";
 
 const MAX_GIT_TIMEOUT_MS = 15_000;
-const MAX_TIMER_MS = 2_147_483_647;
 
 export interface IndependentVerificationRequest {
   manifestValue: unknown;
@@ -28,12 +28,6 @@ export type IndependentVerificationResult =
 interface GitResult {
   status: number | null;
   stdout: string;
-}
-
-interface ResolvedChecks {
-  expected: ExpectedVerificationCheck[];
-  commands: Map<string, RuntimeCheckCommand>;
-  complete: boolean;
 }
 
 function git(cwd: string, args: readonly string[], timeoutMs = MAX_GIT_TIMEOUT_MS): GitResult {
@@ -64,52 +58,35 @@ function cleanWorktree(path: string, deadlineMs: number): boolean {
   return status.length === 0 && untracked.length === 0;
 }
 
-function commandDigest(checkId: string, step: number, argv: readonly string[], timeoutMs: number): string {
-  return "sha256:" + createHash("sha256").update(JSON.stringify([checkId, step, argv, timeoutMs])).digest("hex");
-}
-
-function resolveChecks(mission: MissionManifest, policy: MissionPolicyContext): ResolvedChecks {
-  const expected: ExpectedVerificationCheck[] = [];
-  const commands = new Map<string, RuntimeCheckCommand>();
-  let complete = true;
-  const definitions = policy.approvalContext.trustedCheckDefinitions;
-  for (const checkId of mission.checks) {
-    const raw = definitions.get(checkId);
-    if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
-      expected.push({ checkId, step: 1, commandDigest: null, timeoutMs: 1, unavailableReason: "The reviewed registry definition is missing." });
-      complete = false;
-      continue;
-    }
-    const definition = raw as { state?: unknown; steps?: unknown };
-    if (definition.state !== "executable" || !Array.isArray(definition.steps) || definition.steps.length === 0) {
-      expected.push({ checkId, step: 1, commandDigest: null, timeoutMs: 1, unavailableReason: "The reviewed registry definition is not executable." });
-      complete = false;
-      continue;
-    }
-    for (const [index, rawStep] of definition.steps.entries()) {
-      if (typeof rawStep !== "object" || rawStep === null || Array.isArray(rawStep)) {
-        expected.push({ checkId, step: index + 1, commandDigest: null, timeoutMs: 1, unavailableReason: "The reviewed registry step is malformed." });
-        complete = false;
-        continue;
-      }
-      const step = rawStep as { argv?: unknown; timeoutMs?: unknown };
-      if (!Array.isArray(step.argv) || step.argv.length === 0 ||
-          step.argv.some(argument => typeof argument !== "string" || argument.includes("\0")) ||
-          typeof step.argv[0] !== "string" || step.argv[0].length === 0 ||
-          !Number.isSafeInteger(step.timeoutMs) || (step.timeoutMs as number) < 1 || (step.timeoutMs as number) > MAX_TIMER_MS) {
-        expected.push({ checkId, step: index + 1, commandDigest: null, timeoutMs: 1, unavailableReason: "The reviewed registry step is invalid." });
-        complete = false;
-        continue;
-      }
-      const argv = [...step.argv] as string[];
-      const timeoutMs = step.timeoutMs as number;
-      const commandDigestValue = commandDigest(checkId, index + 1, argv, timeoutMs);
-      const command: RuntimeCheckCommand = { checkId, step: index + 1, argv, timeoutMs, commandDigest: commandDigestValue };
-      expected.push({ checkId, step: index + 1, commandDigest: commandDigestValue, timeoutMs });
-      commands.set(`${checkId}\0${index + 1}`, command);
-    }
+function resolveChecks(mission: MissionManifest, policy: MissionPolicyContext): {
+  expected: ExpectedVerificationCheck[];
+  commands: Map<string, RuntimeCheckCommand>;
+  complete: boolean;
+} {
+  const resolution = resolveCheckCommands(mission, policy);
+  if (!resolution.ok) {
+    return {
+      expected: mission.checks.map(checkId => ({
+        checkId,
+        step: 1,
+        commandDigest: null,
+        timeoutMs: 1,
+        unavailableReason: resolution.code,
+      })),
+      commands: new Map(),
+      complete: false,
+    };
   }
-  return { expected, commands, complete };
+  return {
+    expected: resolution.commands.map(command => ({
+      checkId: command.checkId,
+      step: command.step,
+      commandDigest: command.commandDigest,
+      timeoutMs: command.timeoutMs,
+    })),
+    commands: new Map(resolution.commands.map(command => [`${command.checkId}\0${command.step}`, command])),
+    complete: true,
+  };
 }
 
 function redactLog(value: string): string {
