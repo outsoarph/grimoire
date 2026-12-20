@@ -118,6 +118,7 @@ interface VerificationRuntimeOptions {
   hangAfterAbort?: boolean;
   mutateWorktree?: boolean;
   identicalOutput?: boolean;
+  unitOutput?: string;
 }
 
 class VerificationRuntime implements RuntimeAdapter {
@@ -180,9 +181,9 @@ class VerificationRuntime implements RuntimeAdapter {
     if (this.options.mutateWorktree) writeFileSync(join(workspace, "src/first/generated.txt"), "sandboxed check output\n");
     return checks.map(command => {
       const failed = this.options.failedChecks?.includes(command.checkId) ?? false;
-      const output = this.options.identicalOutput
+      const output = this.options.unitOutput ?? (this.options.identicalOutput
         ? "shared check output\n"
-        : command.checkId === "unit" ? "ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ123456\n" : "contract passed\n";
+        : command.checkId === "unit" ? "ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ123456\n" : "contract passed\n");
       const now = new Date().toISOString();
       return {
         runId: mission.runId,
@@ -423,6 +424,19 @@ test("automated acceptance log references must belong to a passing check", () =>
   assert.ok(failedCheckLog.blockers.some(blocker => blocker.code === "ACCEPTANCE_EVIDENCE_REFERENCE_INVALID"));
 });
 
+test("canonical redaction markers are not treated as live secrets", () => {
+  const content = 'stdout:\nBearer [REDACTED]\npassword="[REDACTED]"\napi_key=[REDACTED]\nstderr:\n';
+  const ref = "sha256:" + createHash("sha256").update(content).digest("hex");
+  const input = receipt();
+  const report = createVerificationReport({
+    ...input,
+    checkResults: input.checkResults.map(result => ({ ...result, redactedLogRef: ref })),
+    redactedLogs: [{ ref, redacted: true, content }],
+  });
+  assert.equal(report.readyForHumanReview, true);
+  assert.equal(report.blockers.some(blocker => blocker.code === "CHECK_LOG_UNREDACTED_OR_INVALID"), false);
+});
+
 test("verification evidence serializes as a review gate contract without accepting the change", () => {
   const report = JSON.parse(JSON.stringify(createVerificationReport(receipt()))) as ReturnType<typeof createVerificationReport>;
   assert.equal(report.schemaVersion, 1);
@@ -481,6 +495,35 @@ test("identical redacted check logs share one content-addressed evidence entry",
     if (result.ok) {
       assert.equal(result.report.redactedLogs.length, 1);
       assert.equal(new Set(result.report.checks.map(check => check.redactedLogRef)).size, 1);
+    }
+  } finally {
+    closeRunnerScenario(scenario);
+  }
+});
+
+test("quoted credentials with spaces are fully removed from returned log evidence", async () => {
+  const scenario = createRunnerScenario("src/first/result.txt", 30, process.execPath, {
+    unitOutput: 'password="one two"\napi_key=\'three four\'\nBearer "five six"\n',
+  });
+  try {
+    const result = await runIndependentVerification({
+      manifestValue: scenario.mission,
+      policy: scenario.policy,
+      runtime: scenario.runtime,
+      repositoryRoot: scenario.repository,
+      worktreePath: scenario.worktree,
+      reviewedRef: scenario.reviewedRef,
+      ...acceptanceInputs(),
+      testFirstEvidence: testFirstEvidence(scenario),
+    });
+    assert.equal(result.ok, true, result.ok ? undefined : result.message);
+    if (result.ok) {
+      const unitLog = result.report.redactedLogs.find(log => log.content.includes("stdout:"));
+      assert.ok(unitLog);
+      assert.match(unitLog.content, /password="\[REDACTED\]"/);
+      assert.match(unitLog.content, /api_key='\[REDACTED\]'/);
+      assert.match(unitLog.content, /Bearer \[REDACTED\]/);
+      assert.doesNotMatch(unitLog.content, /one|two|three|four|five|six/);
     }
   } finally {
     closeRunnerScenario(scenario);
