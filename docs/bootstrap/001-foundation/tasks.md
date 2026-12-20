@@ -1,6 +1,6 @@
 # Generated task review view
 
-Change: `chg-0bc4519c-198d-4cc9-b12d-fc49db98dbe5` · Revision 6
+Change: `chg-0bc4519c-198d-4cc9-b12d-fc49db98dbe5` · Revision 7
 
 > Derived from tasks.json. This view is not approval or execution authority; readiness is derived from validated scope, policy, approved refs and prerequisite evidence.
 
@@ -123,7 +123,7 @@ Compute and apply a conflict-checked archive plan for accepted scope; expose it 
 - Requirements: REQ-CORE-007, REQ-KNOW-001
 - Dependencies: T007
 - Risk: high
-- Write scope: `packages/core/**`, `packages/cli/**`, `package.json`, `scripts/bootstrap/check-registry.ts`, `tests/archive/**`, `fixtures/archive/**`
+- Write scope: `docs/04-command-registry.md`, `packages/core/**`, `packages/cli/**`, `package.json`, `scripts/bootstrap/check-registry.ts`, `tests/archive/**`, `fixtures/archive/**`
 - Checks: contract, unit
 
 Acceptance:
@@ -131,6 +131,7 @@ Acceptance:
 - T008-AC-02: Accepted delta updates correct capability and preserves unrelated requirements/history. (automated)
 - T008-AC-03: Final integration plan includes accepted delta and archived proposal/design/tasks in one reviewed change; missing acceptance or stale evaluated state blocks archive. (automated)
 - T008-AC-04: The grim-archive executable is registered and its contract suite runs under the approved unit check. (automated)
+- T008-AC-05: The grim-archive CLI and command registry agree on --change and the supplementary acceptance evidence request. (automated)
 
 ## T009 — Verify end-to-end local golden workflow and CI
 

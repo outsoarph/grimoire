@@ -1,7 +1,8 @@
 import { createHash } from "node:crypto";
-import { constants, closeSync, fstatSync, lstatSync, openSync, readFileSync, realpathSync } from "node:fs";
-import { isAbsolute, relative, resolve, sep } from "node:path";
+import { readFileSync } from "node:fs";
+import { isAbsolute } from "node:path";
 import { validateAgainstSchema } from "./schema.ts";
+import { readSecureProjectFile } from "./secure-fs.ts";
 
 type JsonObject = Record<string, unknown>;
 
@@ -83,53 +84,13 @@ function safePathList(value: unknown, label: string): string[] {
 }
 
 function readProjectFile(root: string, path: string): Buffer {
-  const project = realpathSync(root);
-  const candidate = resolve(project, path);
-  const rel = relative(project, candidate);
-  if (rel === ".." || rel.startsWith(".." + sep) || isAbsolute(rel)) {
-    throw new ArtifactValidationError("Artifact path escapes the project: " + path);
-  }
-  let current = project;
-  const segments = path.split("/");
-  let expected: { dev: bigint; ino: bigint; isFile(): boolean } | undefined;
   try {
-    for (const [index, segment] of segments.entries()) {
-      current = resolve(current, segment);
-      const info = lstatSync(current, { bigint: true });
-      if (info.isSymbolicLink()) throw new ArtifactValidationError("Artifact path contains a symbolic link: " + path);
-      if (index < segments.length - 1 && !info.isDirectory()) {
-        throw new ArtifactValidationError("Artifact path parent is not a directory: " + path);
-      }
-      if (index === segments.length - 1) expected = info;
-    }
+    const snapshot = readSecureProjectFile(root, path);
+    if (!snapshot) throw new ArtifactValidationError("Required artifact is missing: " + path);
+    return snapshot.content;
   } catch (error) {
     if (error instanceof ArtifactValidationError) throw error;
-    throw new ArtifactValidationError("Required artifact is missing: " + path);
-  }
-  if (!expected?.isFile()) throw new ArtifactValidationError("Artifact is not a file: " + path);
-
-  let fd: number | undefined;
-  try {
-    fd = openSync(candidate, constants.O_RDONLY | constants.O_NOFOLLOW);
-    const before = fstatSync(fd, { bigint: true });
-    if (!before.isFile() || before.dev !== expected.dev || before.ino !== expected.ino) {
-      throw new ArtifactValidationError("Artifact changed while it was being opened: " + path);
-    }
-    const bytes = readFileSync(fd);
-    const after = fstatSync(fd, { bigint: true });
-    if (before.dev !== after.dev || before.ino !== after.ino || before.size !== after.size ||
-        before.mtimeNs !== after.mtimeNs || before.ctimeNs !== after.ctimeNs) {
-      throw new ArtifactValidationError("Artifact changed while it was being read: " + path);
-    }
-    return bytes;
-  } catch (error) {
-    if (error instanceof ArtifactValidationError) throw error;
-    if (typeof error === "object" && error !== null && "code" in error && error.code === "ELOOP") {
-      throw new ArtifactValidationError("Artifact path contains a symbolic link: " + path);
-    }
-    throw new ArtifactValidationError("Unable to read stable artifact snapshot: " + path);
-  } finally {
-    if (fd !== undefined) closeSync(fd);
+    throw new ArtifactValidationError(error instanceof Error ? error.message : "Unable to read stable artifact snapshot: " + path);
   }
 }
 
@@ -487,8 +448,21 @@ export function computeChangeDigest(root: string, normativePaths: readonly strin
   const normalized = normativePaths.map(path => safeRelativePath(path, "digest path"));
   if (new Set(normalized).size !== normalized.length) throw new ArtifactValidationError("Digest input paths contain duplicates or collisions.");
   const paths = normalized.filter(path => !isGeneratedPath(path)).sort();
+  const snapshots = new Map(paths.map(path => [path, readProjectFile(root, path)]));
+  return computeChangeDigestFromSnapshots(paths, snapshots);
+}
+
+/** Compute the approval digest from one captured set of file bytes. */
+export function computeChangeDigestFromSnapshots(
+  normativePaths: readonly string[],
+  snapshots: ReadonlyMap<string, Buffer>,
+): string {
+  const normalized = normativePaths.map(path => safeRelativePath(path, "digest path"));
+  if (new Set(normalized).size !== normalized.length) throw new ArtifactValidationError("Digest input paths contain duplicates or collisions.");
+  const paths = normalized.filter(path => !isGeneratedPath(path)).sort();
   const files = paths.map(path => {
-    const bytes = readProjectFile(root, path);
+    const bytes = snapshots.get(path);
+    if (!bytes) throw new ArtifactValidationError("Digest input snapshot is missing: " + path);
     const text = bytes.toString("utf8");
     if (!Buffer.from(text, "utf8").equals(bytes)) throw new ArtifactValidationError("Digest input is not valid UTF-8: " + path);
     if (text.includes("\r")) throw new ArtifactValidationError("Digest input must use LF line endings: " + path);

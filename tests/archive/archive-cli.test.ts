@@ -114,6 +114,7 @@ test("grim-archive is a registered executable and documents preview and apply mo
   });
   const result = JSON.parse(output) as { ok: boolean; data: { message: string } };
   assert.equal(result.ok, true);
+  assert.match(result.data.message, /grim-archive --change .*--request/);
   assert.match(result.data.message, /--request .*--dry-run\|--apply/);
   assert.match(result.data.message, /--confirm-local-acceptance/);
 });
@@ -121,9 +122,9 @@ test("grim-archive is a registered executable and documents preview and apply mo
 test("grim-archive requires a request and an explicit local acceptance signal", () => {
   const noRequest = invoke(["--json"]);
   assert.equal(noRequest.status, 2);
-  assert.match(noRequest.stdout, /--request is required/);
+  assert.match(noRequest.stdout, /--change is required/);
 
-  const noConfirmation = invoke(["--json", "--request", "fixtures/archive/valid/request.json"]);
+  const noConfirmation = invoke(["--json", "--change", "chg-22222222-2222-4222-8222-222222222222", "--request", "fixtures/archive/valid/request.json"]);
   assert.equal(noConfirmation.status, 2);
   assert.match(noConfirmation.stdout, /--confirm-local-acceptance is required/);
 });
@@ -136,6 +137,7 @@ test("grim-archive reads a data-only request without adding it to the evaluated 
     const result = invoke([
       "--json",
       "--repo", repositoryRoot,
+      "--change", "chg-22222222-2222-4222-8222-222222222222",
       "--request", requestPath,
       "--confirm-local-acceptance",
     ]);
@@ -154,10 +156,12 @@ test("grim-archive validates a complete accepted request against a clean Git ref
   try {
     mkdirSync(root);
     cpSync(join(repositoryRoot, fixture), join(root, fixture), { recursive: true });
+    mkdirSync(join(root, ".grimoire/specs/core"), { recursive: true });
+    cpSync(join(root, fixture, "specs/core.md"), join(root, ".grimoire/specs/core/spec.md"));
     execFileSync("git", ["-c", "init.defaultBranch=main", "init", "-q", root]);
     git(root, "config", "user.name", "Grimoire test");
     git(root, "config", "user.email", "grimoire@example.invalid");
-    git(root, "add", fixture);
+    git(root, "add", fixture, ".grimoire/specs/core/spec.md");
     git(root, "commit", "-m", "archive fixture baseline");
     const baseCommit = git(root, "rev-parse", "HEAD");
 
@@ -213,14 +217,13 @@ test("grim-archive validates a complete accepted request against a clean Git ref
       acceptanceRecord,
       verificationReports: loaded.tasks.map(task =>
         reportFor(task, loaded.digest, loaded.change.changeId as string, baseCommit, evaluatedRef)),
-      archiveDirectory: "archive/changes/" + String(loaded.change.changeId),
-      specTargets: [{ capability: "core", path: fixture + "/specs/core.md", deltaPaths: paths.deltas }],
     };
     writeFileSync(requestFile, JSON.stringify(request, null, 2) + "\n", "utf8");
 
     const result = invoke([
       "--json",
       "--repo", root,
+      "--change", loaded.change.changeId as string,
       "--request", requestFile,
       "--confirm-local-acceptance",
       "--dry-run",
@@ -232,7 +235,7 @@ test("grim-archive validates a complete accepted request against a clean Git ref
     };
     assert.equal(response.ok, true);
     assert.equal(response.data.state, "planned");
-    assert.ok(response.data.integrationFiles.includes(fixture + "/specs/core.md"));
+    assert.ok(response.data.integrationFiles.includes(".grimoire/specs/core/spec.md"));
     assert.equal(git(root, "status", "--porcelain"), "");
   } finally {
     rmSync(directory, { recursive: true, force: true });

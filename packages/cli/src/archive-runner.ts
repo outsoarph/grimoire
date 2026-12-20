@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { applyArchivePlan, planArchive, type ArchivePlan, type ArchivePlanRequest } from "../../core/src/archive.ts";
+import { applyArchivePlan, archiveSpecPathForCapability, planArchive, type ArchivePlan, type ArchivePlanRequest } from "../../core/src/archive.ts";
 import { loadChange } from "../../core/src/artifacts.ts";
 
 const FULL_SHA = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
@@ -53,10 +53,11 @@ function validateCurrentState(request: ArchivePlanRequest): string {
 
   for (const target of request.specTargets) {
     const snapshot = target.baseSnapshot;
-    if (snapshot.commit !== baseCommit || snapshot.path !== target.path) {
+    const path = archiveSpecPathForCapability(target.capability);
+    if (snapshot.commit !== baseCommit) {
       throw new ArchiveRunnerError("ARCHIVE_BASE_INVALID: Capability baseline snapshot does not match the approved base.");
     }
-    const show = git(request.root, ["show", `${baseCommit}:${snapshot.path}`]);
+    const show = git(request.root, ["show", `${baseCommit}:${path}`]);
     if (snapshot.content === null) {
       if (!show.error && show.status === 0) throw new ArchiveRunnerError("ARCHIVE_BASE_INVALID: An allegedly absent baseline exists in Git.");
     } else if (show.error || show.status !== 0 || show.stdout !== snapshot.content) {
@@ -73,6 +74,7 @@ export function runArchive(request: ArchivePlanRequest, dryRun = true): ArchiveR
   if (dryRun) {
     return { state: "planned", plan, appliedPaths: [], message: "Archive plan validated; no files were written." };
   }
-  const applied = applyArchivePlan(request.root, plan);
+  validateCurrentState(request);
+  const applied = applyArchivePlan(request, plan);
   return { state: "applied", plan, appliedPaths: applied.applied, message: "Archive plan applied to the current worktree." };
 }

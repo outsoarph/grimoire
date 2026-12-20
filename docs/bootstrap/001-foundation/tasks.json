@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "changeId": "chg-0bc4519c-198d-4cc9-b12d-fc49db98dbe5",
-  "revision": 6,
+  "revision": 7,
   "tasks": [
     {
       "id": "T001",
@@ -377,6 +377,7 @@
         "T007"
       ],
       "writePaths": [
+        "docs/04-command-registry.md",
         "packages/core/**",
         "packages/cli/**",
         "package.json",
@@ -408,6 +409,11 @@
         {
           "criterionId": "T008-AC-04",
           "description": "The grim-archive executable is registered and its contract suite runs under the approved unit check.",
+          "evidenceType": "automated"
+        },
+        {
+          "criterionId": "T008-AC-05",
+          "description": "The grim-archive CLI and command registry agree on --change and the supplementary acceptance evidence request.",
           "evidenceType": "automated"
         }
       ]

@@ -5,11 +5,12 @@ import { closeSync, constants, fstatSync, lstatSync, openSync, readFileSync } fr
 import { resolve } from "node:path";
 import { loadChange, type ChangeBundlePaths } from "../../core/src/artifacts.ts";
 import { runArchive } from "./archive-runner.ts";
-import type { ArchivePlanRequest, ArchiveSpecTarget } from "../../core/src/archive.ts";
+import { archiveSpecPathForCapability, archiveTargetsForDeltas, type ArchivePlanRequest } from "../../core/src/archive.ts";
 
 type JsonObject = Record<string, unknown>;
 
 export interface ArchiveCommandOptions {
+  changeId: string;
   requestPath: string;
   dryRun: boolean;
   confirmLocalAcceptance: boolean;
@@ -74,21 +75,6 @@ function parsePaths(value: unknown): ChangeBundlePaths {
   };
 }
 
-function parseTargets(value: unknown): Omit<ArchiveSpecTarget, "baseSnapshot">[] {
-  if (!Array.isArray(value) || value.length === 0) {
-    throw new Error("ARCHIVE_REQUEST_INVALID: specTargets must be a nonempty array.");
-  }
-  return value.map((item, index) => {
-    const target = object(item, "specTargets[" + index + "]");
-    exactKeys(target, ["capability", "path", "deltaPaths"], "specTargets[" + index + "]");
-    return {
-      capability: string(target.capability, "specTargets[" + index + "].capability"),
-      path: string(target.path, "specTargets[" + index + "].path"),
-      deltaPaths: strings(target.deltaPaths, "specTargets[" + index + "].deltaPaths"),
-    };
-  });
-}
-
 function git(root: string, args: readonly string[]): ReturnType<typeof spawnSync> {
   return spawnSync("git", ["-C", root, ...args], {
     cwd: root,
@@ -143,7 +129,7 @@ function readRequest(requestPath: string): JsonObject {
     if (descriptor !== undefined) closeSync(descriptor);
   }
   const request = object(raw, "request");
-  exactKeys(request, ["schemaVersion", "paths", "acceptanceRecord", "verificationReports", "archiveDirectory", "specTargets"], "request");
+  exactKeys(request, ["schemaVersion", "paths", "acceptanceRecord", "verificationReports"], "request");
   if (request.schemaVersion !== 1) throw new Error("ARCHIVE_REQUEST_INVALID: request.schemaVersion must be 1.");
   if (!Array.isArray(request.verificationReports)) {
     throw new Error("ARCHIVE_REQUEST_INVALID: verificationReports must be an array.");
@@ -160,13 +146,18 @@ export function executeArchiveCommand(root: string, options: ArchiveCommandOptio
     const request = readRequest(options.requestPath);
     const paths = parsePaths(request.paths);
     const loaded = loadChange(root, paths);
+    if (loaded.change.changeId !== options.changeId) {
+      throw new Error("ARCHIVE_CHANGE_MISMATCH: --change does not match the change bundle in the request.");
+    }
+    if (typeof loaded.change.baseCommit !== "string") {
+      throw new Error("ARCHIVE_BASE_INVALID: The validated change has no base commit.");
+    }
     const evaluatedRef = currentCommit(root);
-    const targets = parseTargets(request.specTargets).map(target => ({
+    const targets = archiveTargetsForDeltas(paths.deltas).map(target => ({
       ...target,
       baseSnapshot: {
-        path: target.path,
         commit: loaded.change.baseCommit as string,
-        content: baseSnapshot(root, loaded.change.baseCommit as string, target.path),
+        content: baseSnapshot(root, loaded.change.baseCommit as string, archiveSpecPathForCapability(target.capability)),
       },
     }));
     const reviewer = userInfo().username.trim();
@@ -187,7 +178,6 @@ export function executeArchiveCommand(root: string, options: ArchiveCommandOptio
         authorizedReviewers: new Set([reviewer]),
       },
       verificationReports: request.verificationReports as ArchivePlanRequest["verificationReports"],
-      archiveDirectory: string(request.archiveDirectory, "archiveDirectory"),
       specTargets: targets,
     };
     const result = runArchive(archiveRequest, options.dryRun);

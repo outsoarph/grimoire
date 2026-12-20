@@ -3,8 +3,8 @@
   "purpose": "grimoire:bootstrap-review:v1",
   "baseCommit": "3874d70c9b23817731079027d122b88bf13a7f17",
   "changeId": "chg-0bc4519c-198d-4cc9-b12d-fc49db98dbe5",
-  "revision": 6,
-  "digest": "sha256:19ce7f27aef111f3b2fcfaeddc5169027714976aee38926720cb95035ad2eb9b",
+  "revision": 7,
+  "digest": "sha256:83311c43a8b26b43341b1064f7fc3841aadeb5a208f87c4e69c1f3dfed9ca563",
   "paths": [
     {
       "path": "CONSTITUTION.md",
@@ -20,7 +20,7 @@
     },
     {
       "path": "docs/04-command-registry.md",
-      "sha256": "17d6db8148ef6561f484e04e742e6270ea7971d03b46fe8a7ec62396a0635194"
+      "sha256": "7e7ba1c4ad4e18ae1f6bdfca87694211264827c06ce620fcf764ed132679d3d9"
     },
     {
       "path": "docs/05-workflows.md",
@@ -40,7 +40,7 @@
     },
     {
       "path": "docs/bootstrap/001-foundation/change.json",
-      "sha256": "772a5f6684ed56d15c00c97c1321b4ba9693c5050bba08b238d8a9f62d54ec2c"
+      "sha256": "3409c1a07e4ed913c50733392e5d5195dc947373825b641af35ede9f2a285b93"
     },
     {
       "path": "docs/bootstrap/001-foundation/check-contract.md",
@@ -52,7 +52,7 @@
     },
     {
       "path": "docs/bootstrap/001-foundation/plan.md",
-      "sha256": "6d6122739a4e728bb8a4e9d4b7322ee3aea0f6c7d7e13f8394d53e76f30cae8d"
+      "sha256": "a520a126b9745dc8e8a30f03397fb951a4f6fe3a20c7909c3382e6dbc2356940"
     },
     {
       "path": "docs/bootstrap/001-foundation/proposal.md",
@@ -92,7 +92,7 @@
     },
     {
       "path": "docs/bootstrap/001-foundation/tasks.json",
-      "sha256": "cf924497f9154db51badeafae036996f75e8c508a813ffb446b7aba8a9701f28"
+      "sha256": "fca38852d4735dcff109d5bad1b46a3bf3d7614374a129f83a51bf9f5a4d8f66"
     },
     {
       "path": "docs/decisions/ADR-0001-baseline.md",
@@ -101,6 +101,10 @@
     {
       "path": "docs/repository-governance.md",
       "sha256": "cfbb66239c60cdc5cb475e19d52bc37677a8a97191b853e96d905760bb4c6fd1"
+    },
+    {
+      "path": "package.json",
+      "sha256": "7d95e5cefff67d6d4b4e2b7400f938a25dd8e0f1e0516f8f47078d5e54573dca"
     },
     {
       "path": "schemas/approval.schema.json",
@@ -125,6 +129,10 @@
     {
       "path": "schemas/task-graph.schema.json",
       "sha256": "9db09910f1900f9262f2532c2c8935d51fe3868681960ed6afa46fbe8dd70763"
+    },
+    {
+      "path": "scripts/bootstrap/check-registry.ts",
+      "sha256": "d3685978909b52fa00514ecdad9ed09c82810f7874c325ca6cc7234806170589"
     },
     {
       "path": "templates/github/labels.json",

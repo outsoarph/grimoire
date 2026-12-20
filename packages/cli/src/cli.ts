@@ -11,6 +11,7 @@ type Command = "grim-init" | "grim-status" | "grim-doctor" | "grim-install-skill
 interface Options {
   repo?: string;
   target?: string;
+  change?: string;
   request?: string;
   mode?: ProjectMode;
   json: boolean;
@@ -38,7 +39,7 @@ const USAGE: Record<Command, string> = {
   "grim-status": "Usage: grim-status [--repo <path>] [--json]",
   "grim-doctor": "Usage: grim-doctor [--repo <path>] [--json]",
   "grim-install-skills": "Usage: grim-install-skills [--repo <path>] [--target <relative-path>] [--dry-run] [--json]",
-  "grim-archive": "Usage: grim-archive --request <json-path> [--repo <path>] [--dry-run|--apply] --confirm-local-acceptance [--json]\nRequest JSON fields: schemaVersion, paths, acceptanceRecord, verificationReports, archiveDirectory, specTargets. The request is data-only and can live outside the repository. Local acceptance is limited to the current OS reviewer; protected team approval needs a provider adapter.",
+  "grim-archive": "Usage: grim-archive --change <change-id> --request <json-path> [--repo <path>] [--dry-run|--apply] --confirm-local-acceptance [--json]\nRequest JSON fields: schemaVersion, paths, acceptanceRecord, verificationReports. Archive and specification destinations are derived from the change ID and approved delta paths. The request is data-only and can live outside the repository. Local acceptance is limited to the current OS reviewer; protected team approval needs a provider adapter.",
 };
 
 function parseOptions(command: Command, args: string[]): Options {
@@ -46,6 +47,7 @@ function parseOptions(command: Command, args: string[]): Options {
   let repoSeen = false;
   let modeSeen = false;
   let targetSeen = false;
+  let changeSeen = false;
   let requestSeen = false;
   let applySeen = false;
   let dryRunSeen = false;
@@ -92,6 +94,14 @@ function parseOptions(command: Command, args: string[]): Options {
       options.request = value;
       requestSeen = true;
       index += 1;
+    } else if (argument === "--change") {
+      if (command !== "grim-archive") throw new UsageError("--change is supported only by grim-archive in this command slice.");
+      if (changeSeen) throw new UsageError("--change may be supplied only once.");
+      const value = args[index + 1];
+      if (!value || value.startsWith("--")) throw new UsageError("--change requires a change ID.");
+      options.change = value;
+      changeSeen = true;
+      index += 1;
     } else if (argument === "--apply") {
       if (command !== "grim-archive") throw new UsageError("--apply is supported only by grim-archive.");
       if (applySeen) throw new UsageError("--apply may be supplied only once.");
@@ -117,6 +127,7 @@ function parseOptions(command: Command, args: string[]): Options {
     throw new UsageError("--mode is required for noninteractive initialization.");
   }
   if (!options.help && command === "grim-archive") {
+    if (!options.change) throw new UsageError("--change is required for archive planning.");
     if (!options.request) throw new UsageError("--request is required for archive planning.");
     if (options.apply && options.dryRun) throw new UsageError("--apply and --dry-run cannot be combined.");
     if (!options.confirmLocalAcceptance) throw new UsageError("--confirm-local-acceptance is required to evaluate local acceptance.");
@@ -351,6 +362,7 @@ export function run(command: Command): number {
     result = skillInstallResult(root, options);
   } else if (command === "grim-archive") {
     const archive = executeArchiveCommand(root, {
+      changeId: options.change as string,
       requestPath: options.request as string,
       dryRun: !options.apply,
       confirmLocalAcceptance: options.confirmLocalAcceptance,

@@ -5,25 +5,32 @@ import {
   fstatSync,
   fsyncSync,
   linkSync,
-  lstatSync,
-  mkdirSync,
   openSync,
   readFileSync,
   renameSync,
-  rmdirSync,
   unlinkSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
+import { isAbsolute } from "node:path";
 import { evaluateScopeApproval, type ApprovalEvaluationContext } from "./approval.ts";
 import {
   buildRequirementInventory,
+  computeChangeDigest,
+  computeChangeDigestFromSnapshots,
   loadChange,
   matchesWriteScope,
   type ChangeBundlePaths,
   type Requirement,
   type Task,
 } from "./artifacts.ts";
+import {
+  openSecureParent,
+  readSecureProjectFile,
+  secureDescriptorChildPath,
+  secureParentMatches,
+  type CreatedSecureDirectory,
+  type SecureParentHandle,
+} from "./secure-fs.ts";
 import type { VerificationReport } from "./verification.ts";
 
 const FULL_SHA = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
@@ -37,7 +44,6 @@ export class ArchiveValidationError extends Error {
 }
 
 export interface ArchiveBaseSnapshot {
-  path: string;
   commit: string;
   /** null means the approved base did not contain this capability file. */
   content: string | null;
@@ -45,7 +51,6 @@ export interface ArchiveBaseSnapshot {
 
 export interface ArchiveSpecTarget {
   capability: string;
-  path: string;
   deltaPaths: readonly string[];
   baseSnapshot: ArchiveBaseSnapshot;
 }
@@ -57,7 +62,6 @@ export interface ArchivePlanRequest {
   /** Must come from the trusted approval and Git adapters. */
   acceptanceContext: ApprovalEvaluationContext;
   verificationReports: readonly VerificationReport[];
-  archiveDirectory: string;
   specTargets: readonly ArchiveSpecTarget[];
 }
 
@@ -76,6 +80,7 @@ export interface ArchivePlan {
   approvalDigest: string;
   baseCommit: string;
   evaluatedRef: string;
+  boundInputHashes: readonly Readonly<{ path: string; sha256: string }>[];
   writes: readonly ArchivePlanWrite[];
   unchangedPaths: readonly string[];
   integrationFiles: readonly string[];
@@ -110,70 +115,39 @@ function safeRelativePath(path: string, label: string): string {
   return path;
 }
 
-function readOptionalFile(root: string, path: string): FileSnapshot | null {
-  const safePath = safeRelativePath(path, "Archive file path");
-  let project: string;
-  try {
-    project = resolve(root);
-    const rootInfo = lstatSync(project);
-    if (rootInfo.isSymbolicLink() || !rootInfo.isDirectory()) fail("ARCHIVE_ROOT_INVALID", "The project root must be a real directory.");
-  } catch (error) {
-    if (error instanceof ArchiveValidationError) throw error;
-    fail("ARCHIVE_ROOT_INVALID", "The project root is unavailable.");
-  }
-  const candidate = resolve(project, safePath);
-  const rel = relative(project, candidate);
-  if (rel === ".." || rel.startsWith(".." + sep) || isAbsolute(rel)) fail("ARCHIVE_PATH_INVALID", "Archive file escapes the project: " + path);
-
-  let current = project;
-  let expected: ReturnType<typeof lstatSync> | undefined;
-  const segments = safePath.split("/");
-  try {
-    for (const [index, segment] of segments.entries()) {
-      current = resolve(current, segment);
-      let info: ReturnType<typeof lstatSync>;
-      try {
-        info = lstatSync(current);
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
-        throw error;
-      }
-      if (info.isSymbolicLink()) fail("ARCHIVE_PATH_INVALID", "Archive path contains a symbolic link: " + path);
-      if (index < segments.length - 1 && !info.isDirectory()) fail("ARCHIVE_PATH_INVALID", "Archive path parent is not a directory: " + path);
-      if (index === segments.length - 1) expected = info;
-    }
-  } catch (error) {
-    if (error instanceof ArchiveValidationError) throw error;
-    fail("ARCHIVE_PATH_READ_FAILED", "Unable to inspect archive path: " + path);
-  }
-  if (!expected?.isFile()) fail("ARCHIVE_PATH_INVALID", "Archive destination is not a regular file: " + path);
-
-  let fd: number | undefined;
-  try {
-    fd = openSync(candidate, constants.O_RDONLY | constants.O_NOFOLLOW);
-    const before = fstatSync(fd, { bigint: true });
-    if (!before.isFile() || before.dev !== BigInt(expected.dev) || before.ino !== BigInt(expected.ino)) {
-      fail("ARCHIVE_PATH_CHANGED", "Archive file changed while it was opened: " + path);
-    }
-    const content = readFileSync(fd);
-    const after = fstatSync(fd, { bigint: true });
-    if (before.dev !== after.dev || before.ino !== after.ino || before.size !== after.size ||
-        before.mtimeNs !== after.mtimeNs || before.ctimeNs !== after.ctimeNs) {
-      fail("ARCHIVE_PATH_CHANGED", "Archive file changed while it was read: " + path);
-    }
-    return { content, mode: Number(before.mode & 0o777n) };
-  } catch (error) {
-    if (error instanceof ArchiveValidationError) throw error;
-    fail("ARCHIVE_PATH_READ_FAILED", "Unable to read archive file: " + path);
-  } finally {
-    if (fd !== undefined) closeSync(fd);
-  }
+export function archiveSpecPathForCapability(capability: string): string {
+  if (!/^[a-z][a-z0-9-]*$/.test(capability)) fail("ARCHIVE_CAPABILITY_INVALID", "Capability names must use lowercase kebab-case.");
+  return ".grimoire/specs/" + capability + "/spec.md";
 }
 
-function readRequiredText(root: string, path: string): string {
-  const file = readOptionalFile(root, path);
-  if (!file) fail("ARCHIVE_INPUT_MISSING", "Required archive input is missing: " + path);
-  return file.content.toString("utf8");
+function capabilityFromDeltaPath(path: string): string {
+  const safe = safeRelativePath(path, "Approved delta path");
+  const match = /(?:^|\/)specs\/([a-z][a-z0-9-]*)\/delta\.md$/.exec(safe);
+  if (!match) fail("ARCHIVE_DELTA_MAPPING_INVALID", "Delta must be stored under specs/<capability>/delta.md: " + safe + ".");
+  return match[1];
+}
+
+export function archiveTargetsForDeltas(deltaPaths: readonly string[]): Array<{ capability: string; deltaPaths: string[] }> {
+  const grouped = new Map<string, string[]>();
+  for (const path of deltaPaths) {
+    const capability = capabilityFromDeltaPath(path);
+    const paths = grouped.get(capability) ?? [];
+    paths.push(path);
+    grouped.set(capability, paths);
+  }
+  return [...grouped.entries()]
+    .sort(([left], [right]) => left.localeCompare(right))
+    .map(([capability, paths]) => ({ capability, deltaPaths: paths.sort() }));
+}
+
+function readOptionalFile(root: string, path: string): FileSnapshot | null {
+  const safePath = safeRelativePath(path, "Archive file path");
+  try {
+    return readSecureProjectFile(root, safePath, true);
+  } catch (error) {
+    if (error instanceof ArchiveValidationError) throw error;
+    fail("ARCHIVE_PATH_READ_FAILED", error instanceof Error ? error.message : "Unable to inspect archive path: " + path);
+  }
 }
 
 function sameRequirement(left: Requirement, right: Requirement): boolean {
@@ -213,6 +187,21 @@ function requirementSection(lines: readonly string[], label: string): Requiremen
       end: headings[index + 1]?.line ?? sectionEnd,
     })),
   };
+}
+
+function capabilityBaseline(baseline: string, capability: string): string {
+  const lines = baseline.replace(/\r\n/g, "\n").split("\n");
+  const section = requirementSection(lines, "Approved baseline");
+  const prefix = "REQ-" + capability.toUpperCase() + "-";
+  const selected = section.spans.filter(span => span.id.startsWith(prefix));
+  const suffix = lines.slice(section.end);
+  const output = ["# " + capability + " specification", "", "## Requirements", ""];
+  for (const span of selected) output.push(...lines.slice(span.start, span.end));
+  if (suffix.length > 0) {
+    if (output.at(-1) !== "") output.push("");
+    output.push(...suffix);
+  }
+  return output.join("\n");
 }
 
 interface DeltaRequirementBlock {
@@ -482,6 +471,25 @@ export function planArchive(request: ArchivePlanRequest): ArchivePlan {
   if (typeof changeId !== "string" || typeof baseCommit !== "string" || !FULL_SHA.test(baseCommit)) {
     fail("ARCHIVE_CHANGE_INVALID", "The validated change has no valid ID or base commit.");
   }
+  const inputSnapshots = new Map<string, Buffer>();
+  for (const path of loaded.boundFiles) {
+    const snapshot = readOptionalFile(root, path);
+    if (!snapshot) fail("ARCHIVE_INPUT_MISSING", "Required approval-bound input is missing: " + path + ".");
+    inputSnapshots.set(path, snapshot.content);
+  }
+  let snapshotDigest: string;
+  try {
+    snapshotDigest = computeChangeDigestFromSnapshots(loaded.boundFiles, inputSnapshots);
+  } catch (error) {
+    fail("ARCHIVE_INPUT_STALE", error instanceof Error ? error.message : "Approval-bound input snapshot is invalid.");
+  }
+  if (snapshotDigest !== loaded.digest) fail("ARCHIVE_INPUT_STALE", "Approval-bound inputs changed while the archive snapshot was captured.");
+  const readBoundText = (path: string): string => {
+    const safe = safeRelativePath(path, "Approval-bound input path");
+    const content = inputSnapshots.get(safe);
+    if (!content) fail("ARCHIVE_INPUT_MISSING", "Required approval-bound input is missing: " + safe + ".");
+    return content.toString("utf8");
+  };
   const evaluatedRef = request.acceptanceContext.currentCommit;
   if (!FULL_SHA.test(evaluatedRef)) fail("ARCHIVE_REF_INVALID", "The current Git commit must be a full commit SHA.");
   const acceptanceContext: ApprovalEvaluationContext = {
@@ -517,36 +525,39 @@ export function planArchive(request: ArchivePlanRequest): ArchivePlan {
     if (!expectedTaskIds.has(taskId)) fail("ARCHIVE_EVIDENCE_UNEXPECTED", "Verification evidence refers to an unknown task: " + taskId + ".");
   }
 
-  const archiveDirectory = safeRelativePath(request.archiveDirectory, "Archive directory");
-  if (archiveDirectory.split("/").at(-1) !== changeId) fail("ARCHIVE_PATH_INVALID", "The archive directory must end with the immutable change ID.");
+  const archiveDirectory = ".grimoire/changes/archive/" + changeId;
   if (request.specTargets.length === 0 && paths.deltas.length > 0) {
     fail("ARCHIVE_TARGET_MISSING", "A capability target is required for every accepted delta.");
   }
   const mappedDeltaPaths = new Set<string>();
   const plannedWrites: ArchivePlanWrite[] = [];
   const unchangedPaths: string[] = [];
-  const targetPaths = new Set<string>();
-  const baseline = readRequiredText(root, paths.baseline);
+  const baseline = readBoundText(paths.baseline);
   const approvedBaseline = buildRequirementInventory(baseline, []);
   const targets = [...request.specTargets];
   if (targets.some(target => typeof target !== "object" || target === null || typeof target.capability !== "string" ||
       !Array.isArray(target.deltaPaths) || typeof target.baseSnapshot !== "object" || target.baseSnapshot === null ||
-      typeof target.baseSnapshot.path !== "string" || typeof target.baseSnapshot.commit !== "string" ||
+      typeof target.baseSnapshot.commit !== "string" ||
       !(target.baseSnapshot.content === null || typeof target.baseSnapshot.content === "string"))) {
     fail("ARCHIVE_TARGET_INVALID", "Each capability target must include delta paths and a baseline snapshot.");
   }
   targets.sort((a, b) => a.capability.localeCompare(b.capability));
+  const expectedTargets = archiveTargetsForDeltas(paths.deltas);
+  if (expectedTargets.length !== targets.length || expectedTargets.some((expected, index) => {
+    const actual = targets[index];
+    return actual.capability !== expected.capability || JSON.stringify([...actual.deltaPaths].sort()) !== JSON.stringify(expected.deltaPaths);
+  })) {
+    fail("ARCHIVE_DELTA_MAPPING_INVALID", "Capability targets must be derived from the approved delta paths.");
+  }
   for (const target of targets) {
-    if (!/^[a-z][a-z0-9-]*$/.test(target.capability)) fail("ARCHIVE_CAPABILITY_INVALID", "Capability names must use lowercase kebab-case.");
-    const targetPath = safeRelativePath(target.path, "Capability specification path");
-    if (targetPaths.has(targetPath)) fail("ARCHIVE_TARGET_DUPLICATE", "Multiple capabilities target the same specification file: " + targetPath + ".");
-    targetPaths.add(targetPath);
-    if (target.baseSnapshot.path !== targetPath || target.baseSnapshot.commit !== baseCommit) {
+    const targetPath = archiveSpecPathForCapability(target.capability);
+    if (target.baseSnapshot.commit !== baseCommit) {
       fail("ARCHIVE_BASE_INVALID", "The specification base snapshot is not from the approved change base: " + targetPath + ".");
     }
     const current = readOptionalFile(root, targetPath);
+    const baseContent = target.baseSnapshot.content ?? capabilityBaseline(baseline, target.capability);
     const baseBytes = target.baseSnapshot.content === null ? null : Buffer.from(target.baseSnapshot.content, "utf8");
-    const baseRequirements = target.baseSnapshot.content === null ? new Map<string, Requirement>() : buildRequirementInventory(target.baseSnapshot.content, []);
+    const baseRequirements = buildRequirementInventory(baseContent, []);
     const prefix = "REQ-" + target.capability.toUpperCase() + "-";
     const baselineForCapability = [...approvedBaseline].filter(([id]) => id.startsWith(prefix));
     const snapshotForCapability = [...baseRequirements].filter(([id]) => id.startsWith(prefix));
@@ -560,11 +571,13 @@ export function planArchive(request: ArchivePlanRequest): ArchivePlan {
     if (deltaPaths.length === 0) fail("ARCHIVE_DELTA_MISSING", "Capability " + target.capability + " has no accepted delta.");
     const deltas = deltaPaths.map(path => {
       const safe = safeRelativePath(path, "Approved delta path");
-      if (!paths.deltas.includes(safe) || mappedDeltaPaths.has(safe)) fail("ARCHIVE_DELTA_MAPPING_INVALID", "Delta path is not uniquely mapped to a capability: " + safe + ".");
+      if (!paths.deltas.includes(safe) || capabilityFromDeltaPath(safe) !== target.capability || mappedDeltaPaths.has(safe)) {
+        fail("ARCHIVE_DELTA_MAPPING_INVALID", "Delta path is not uniquely mapped to its canonical capability: " + safe + ".");
+      }
       mappedDeltaPaths.add(safe);
-      return { path: safe, markdown: readRequiredText(root, safe) };
+      return { path: safe, markdown: readBoundText(safe) };
     });
-    const resultingSpec = applyDeltaToSpec(target.baseSnapshot.content, deltas, target.capability);
+    const resultingSpec = applyDeltaToSpec(baseContent, deltas, target.capability);
     const currentIsBase = (current === null) === (baseBytes === null) &&
       (!current || !baseBytes || current.content.equals(baseBytes));
     const currentIsPlannedResult = !!current && current.content.toString("utf8") === resultingSpec;
@@ -588,7 +601,7 @@ export function planArchive(request: ArchivePlanRequest): ArchivePlan {
     [paths.taskGraph, "tasks.json"],
   ] as const;
   for (const [source, destination] of artifactSources) {
-    const content = readRequiredText(root, source);
+    const content = readBoundText(source);
     const write = planWrite(root, archiveDirectory + "/" + destination, "archive-artifact", content);
     if (write) plannedWrites.push(write);
     else unchangedPaths.push(archiveDirectory + "/" + destination);
@@ -597,7 +610,7 @@ export function planArchive(request: ArchivePlanRequest): ArchivePlan {
     for (const [deltaIndex, source] of [...target.deltaPaths].sort().entries()) {
       const deltaOrdinal = target.deltaPaths.length === 1 ? "" : "-" + String(deltaIndex + 1).padStart(2, "0");
       const destination = archiveDirectory + "/deltas/" + String(index + 1).padStart(2, "0") + "-" + target.capability + deltaOrdinal + "-delta.md";
-      const content = readRequiredText(root, source);
+      const content = readBoundText(source);
       const write = planWrite(root, destination, "archive-artifact", content);
       if (write) plannedWrites.push(write);
       else unchangedPaths.push(destination);
@@ -621,36 +634,29 @@ export function planArchive(request: ArchivePlanRequest): ArchivePlan {
   }
   plannedWrites.sort((a, b) => a.path.localeCompare(b.path));
   unchangedPaths.sort((a, b) => a.localeCompare(b));
+  try {
+    if (computeChangeDigest(root, loaded.boundFiles) !== loaded.digest) {
+      fail("ARCHIVE_INPUT_STALE", "Approval-bound inputs changed during archive planning.");
+    }
+  } catch (error) {
+    if (error instanceof ArchiveValidationError) throw error;
+    fail("ARCHIVE_INPUT_STALE", "Approval-bound inputs changed during archive planning.");
+  }
   return {
     schemaVersion: 1,
     changeId,
     approvalDigest: loaded.digest,
     baseCommit,
     evaluatedRef,
+    boundInputHashes: loaded.boundFiles.map(path => ({ path, sha256: sha256(inputSnapshots.get(path)!) })),
     writes: plannedWrites,
     unchangedPaths,
     integrationFiles: [...new Set([...plannedWrites.map(write => write.path), ...unchangedPaths])].sort(),
   };
 }
 
-function ensureDirectories(root: string, path: string, created: string[]): void {
-  const absoluteRoot = resolve(root);
-  let current = absoluteRoot;
-  for (const segment of dirname(path).split("/").filter(Boolean)) {
-    current = resolve(current, segment);
-    try {
-      const info = lstatSync(current);
-      if (info.isSymbolicLink() || !info.isDirectory()) fail("ARCHIVE_PATH_INVALID", "Archive parent must be a real directory: " + path + ".");
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
-      mkdirSync(current);
-      created.push(current);
-    }
-  }
-}
-
-function writeTemporaryFile(path: string, content: Buffer | string, mode: number): string {
-  const tempPath = path + ".grim-archive-" + randomUUID();
+function writeTemporaryFile(parent: SecureParentHandle, content: Buffer | string, mode: number): string {
+  const tempPath = secureDescriptorChildPath(parent.directoryFd, parent.leaf + ".grim-archive-" + randomUUID());
   let fd: number | undefined;
   try {
     fd = openSync(tempPath, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW, mode);
@@ -666,15 +672,56 @@ function writeTemporaryFile(path: string, content: Buffer | string, mode: number
   }
 }
 
+function readAt(parent: SecureParentHandle, path: string, optional = false): FileSnapshot | null {
+  let fd: number | undefined;
+  try {
+    try {
+      fd = openSync(parent.leafPath, constants.O_RDONLY | constants.O_NOFOLLOW);
+    } catch (error) {
+      if (typeof error === "object" && error !== null && "code" in error && error.code === "ENOENT" && optional) return null;
+      if (typeof error === "object" && error !== null && "code" in error && error.code === "ELOOP") {
+        fail("ARCHIVE_PATH_INVALID", "Archive path contains a symbolic link: " + path + ".");
+      }
+      throw error;
+    }
+    const before = fstatSync(fd, { bigint: true });
+    if (!before.isFile()) fail("ARCHIVE_PATH_INVALID", "Archive destination is not a regular file: " + path + ".");
+    const content = readFileSync(fd);
+    const after = fstatSync(fd, { bigint: true });
+    if (before.dev !== after.dev || before.ino !== after.ino || before.size !== after.size ||
+        before.mtimeNs !== after.mtimeNs || before.ctimeNs !== after.ctimeNs) {
+      fail("ARCHIVE_PATH_CHANGED", "Archive file changed while it was read: " + path + ".");
+    }
+    return { content, mode: Number(before.mode & 0o777n) };
+  } catch (error) {
+    if (error instanceof ArchiveValidationError) throw error;
+    fail("ARCHIVE_PATH_READ_FAILED", error instanceof Error ? error.message : "Unable to read archive file: " + path + ".");
+  } finally {
+    if (fd !== undefined) closeSync(fd);
+  }
+}
+
+function boundInputsMatch(root: string, plan: ArchivePlan): boolean {
+  return plan.boundInputHashes.every(input => {
+    const current = readSecureProjectFile(root, input.path, true);
+    return current !== null && sha256(current.content) === input.sha256;
+  });
+}
+
 function currentHash(root: string, path: string): string | null {
   const current = readOptionalFile(root, path);
   return current ? sha256(current.content) : null;
 }
 
-/** Apply a previously validated plan after rechecking every destination before the first write. */
-export function applyArchivePlan(root: string, plan: ArchivePlan): ArchiveApplyResult {
+/** Revalidate approval inputs and apply a previously planned archive through pinned parent descriptors. */
+export function applyArchivePlan(request: ArchivePlanRequest, plan: ArchivePlan): ArchiveApplyResult {
   if (plan.schemaVersion !== 1 || !FULL_SHA.test(plan.baseCommit) || !FULL_SHA.test(plan.evaluatedRef) || !DIGEST.test(plan.approvalDigest)) {
     fail("ARCHIVE_PLAN_INVALID", "The archive plan is malformed or not bound to reviewed evidence.");
+  }
+  const root = request.root;
+  const refreshed = planArchive(request);
+  if (JSON.stringify(refreshed) !== JSON.stringify(plan)) {
+    fail("ARCHIVE_PLAN_STALE", "Approval-bound inputs or archive destinations changed after planning; no files were written.");
   }
   const plannedPaths = new Set<string>();
   for (const write of plan.writes) {
@@ -691,66 +738,90 @@ export function applyArchivePlan(root: string, plan: ArchivePlan): ArchiveApplyR
       fail("ARCHIVE_PLAN_STALE", "The file changed after archive planning; no files were written: " + write.path + ".");
     }
   }
+  if (!boundInputsMatch(root, plan)) fail("ARCHIVE_INPUT_STALE", "Approval-bound inputs changed after archive planning; no files were written.");
 
-  const createdDirectories: string[] = [];
+  const createdDirectories: CreatedSecureDirectory[] = [];
   const temporary = new Map<string, string>();
+  const parents = new Map<string, SecureParentHandle>();
   const original = new Map<string, FileSnapshot | null>();
   const applied: string[] = [];
   try {
     for (const write of plan.writes) {
-      ensureDirectories(root, write.path, createdDirectories);
-      const current = readOptionalFile(root, write.path);
+      const parent = openSecureParent(root, write.path, true, directory => createdDirectories.push(directory));
+      if (!parent) fail("ARCHIVE_PATH_INVALID", "Archive parent could not be opened: " + write.path + ".");
+      parents.set(write.path, parent);
+      if (!secureParentMatches(root, write.path, parent.directoryFd)) {
+        fail("ARCHIVE_PATH_CHANGED", "Archive parent changed while it was opened: " + write.path + ".");
+      }
+      const current = readAt(parent, write.path, true);
+      if ((current ? sha256(current.content) : null) !== write.expectedSha256) {
+        fail("ARCHIVE_PLAN_STALE", "The file changed before archive staging: " + write.path + ".");
+      }
       original.set(write.path, current);
-      const absolute = resolve(root, write.path);
-      temporary.set(write.path, writeTemporaryFile(absolute, write.content, current?.mode ?? 0o644));
+      temporary.set(write.path, writeTemporaryFile(parent, write.content, current?.mode ?? 0o644));
     }
     for (const write of plan.writes) {
-      if (currentHash(root, write.path) !== write.expectedSha256) {
+      const parent = parents.get(write.path)!;
+      if (!secureParentMatches(root, write.path, parent.directoryFd)) {
+        fail("ARCHIVE_PATH_CHANGED", "Archive parent changed during apply: " + write.path + ".");
+      }
+      const current = readAt(parent, write.path, true);
+      if ((current ? sha256(current.content) : null) !== write.expectedSha256) {
         fail("ARCHIVE_PLAN_STALE", "The file changed during archive apply: " + write.path + ".");
       }
-      const absolute = resolve(root, write.path);
       const temp = temporary.get(write.path)!;
       if (write.expectedSha256 === null) {
-        linkSync(temp, absolute);
+        linkSync(temp, parent.leafPath);
         applied.push(write.path);
         unlinkSync(temp);
       } else {
-        renameSync(temp, absolute);
+        renameSync(temp, parent.leafPath);
         applied.push(write.path);
       }
       temporary.delete(write.path);
     }
+    if (!boundInputsMatch(root, plan)) fail("ARCHIVE_INPUT_STALE", "Approval-bound inputs changed during archive apply.");
   } catch (reason) {
     const rollbackErrors: string[] = [];
     for (const path of [...applied].reverse()) {
       try {
+        const parent = parents.get(path)!;
+        if (!secureParentMatches(root, path, parent.directoryFd)) {
+          rollbackErrors.push(path + " parent changed during rollback");
+          continue;
+        }
         const backup = original.get(path);
         if (!backup) {
-          const current = readOptionalFile(root, path);
-          if (current && sha256(current.content) === plan.writes.find(write => write.path === path)?.contentSha256) unlinkSync(resolve(root, path));
+          const current = readAt(parent, path, true);
+          if (current && sha256(current.content) === plan.writes.find(write => write.path === path)?.contentSha256) unlinkSync(parent.leafPath);
         } else {
-          const current = readOptionalFile(root, path);
+          const current = readAt(parent, path, true);
           if (!current || sha256(current.content) !== plan.writes.find(write => write.path === path)?.contentSha256) {
             rollbackErrors.push(path + " changed during rollback");
             continue;
           }
-          const temp = writeTemporaryFile(resolve(root, path), backup.content, backup.mode);
-          renameSync(temp, resolve(root, path));
+          const temp = writeTemporaryFile(parent, backup.content, backup.mode);
+          renameSync(temp, parent.leafPath);
         }
       } catch {
         rollbackErrors.push(path);
       }
     }
-    for (const temp of temporary.values()) {
-      try { unlinkSync(temp); } catch { /* already removed */ }
+    for (const [path, temp] of temporary) {
+      try {
+        const parent = parents.get(path);
+        if (parent) unlinkSync(temp);
+      } catch { /* already removed */ }
     }
     for (const directory of [...createdDirectories].reverse()) {
-      try { rmdirSync(directory); } catch { /* only empty directories can be removed */ }
+      try { rmdirSync(secureDescriptorChildPath(directory.parentFd, directory.name)); } catch { /* only empty directories can be removed */ }
     }
     const message = reason instanceof Error ? reason.message : "Archive apply failed.";
     if (rollbackErrors.length) fail("ARCHIVE_ROLLBACK_FAILED", message + " Rollback also failed for: " + rollbackErrors.join(", ") + ".");
     if (reason instanceof ArchiveValidationError) throw reason;
     fail("ARCHIVE_APPLY_FAILED", message + " All applied files were rolled back.");
+  } finally {
+    for (const parent of parents.values()) parent.close();
   }
   return { applied, unchanged: [...plan.unchangedPaths] };
 }

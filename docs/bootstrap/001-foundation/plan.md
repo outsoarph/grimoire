@@ -15,4 +15,4 @@ T001 is the first candidate after owner-reviewed foundation approval; because it
 
 ## T008 scope revision
 
-Revision 6 adds the package command manifest and trusted check registry to T008 so `grim-archive` is installable and the archive suite is exercised by the registered unit check. It adds T008-AC-04 to verify both integrations; the existing archive behavior criteria and task dependencies are unchanged.
+Revision 6 adds the package command manifest and trusted check registry to T008 so `grim-archive` is installable and the archive suite is exercised by the registered unit check. Revision 7 adds the public command registry to T008 so `grim-archive --change` and its supplementary evidence request are documented together. T008-AC-04 and T008-AC-05 verify the integrations; the existing archive behavior criteria and task dependencies are unchanged.

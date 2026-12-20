@@ -7,7 +7,7 @@ import { join } from "node:path";
 import test from "node:test";
 import { createScopeApproval, type ApprovalEvaluationContext } from "../../packages/core/src/approval.ts";
 import { loadChange, type ChangeBundlePaths } from "../../packages/core/src/artifacts.ts";
-import { applyArchivePlan, planArchive, type ArchivePlanRequest } from "../../packages/core/src/archive.ts";
+import { applyArchivePlan, archiveSpecPathForCapability, planArchive, type ArchivePlanRequest } from "../../packages/core/src/archive.ts";
 import { runArchive } from "../../packages/cli/src/archive-runner.ts";
 import type { VerificationReport } from "../../packages/core/src/verification.ts";
 
@@ -136,15 +136,12 @@ function createRequest(root: string, opts: { currentCommit?: string; baseCommit?
     acceptanceRecord: approvalRecord,
     acceptanceContext,
     verificationReports,
-    archiveDirectory: "archive/changes/" + loaded.change.changeId,
     specTargets: [{
       capability: "core",
-      path: fixture + "/specs/core.md",
       deltaPaths: paths.deltas,
       baseSnapshot: {
-        path: fixture + "/specs/core.md",
         commit: reportBaseCommit,
-        content: readFileSync(join(root, fixture, "baseline.md"), "utf8"),
+        content: readFileSync(join(root, archiveSpecPathForCapability("core")), "utf8"),
       },
     }],
   };
@@ -155,6 +152,8 @@ function withFixture<T>(run: (root: string) => T): T {
   const root = join(temp, "repo");
   try {
     cpSync(join(repositoryRoot, fixture), join(root, fixture), { recursive: true });
+    mkdirSync(join(root, ".grimoire/specs/core"), { recursive: true });
+    cpSync(join(root, fixture, "specs/core.md"), join(root, archiveSpecPathForCapability("core")));
     return run(root);
   } finally {
     rmSync(temp, { recursive: true, force: true });
@@ -163,27 +162,29 @@ function withFixture<T>(run: (root: string) => T): T {
 
 test("archive planning is nonmutating and includes spec, history, evidence, and source artifacts in one plan", () => {
   withFixture(root => {
-    const before = readFileSync(join(root, fixture, "specs/core.md"), "utf8");
+    const specPath = join(root, archiveSpecPathForCapability("core"));
+    const before = readFileSync(specPath, "utf8");
     const request = createRequest(root);
     const plan = planArchive(request);
-    assert.equal(readFileSync(join(root, fixture, "specs/core.md"), "utf8"), before);
+    assert.equal(readFileSync(specPath, "utf8"), before);
     assert.equal(plan.evaluatedRef, evaluatedRef);
-    assert.ok(plan.writes.some(write => write.kind === "specification" && write.path === fixture + "/specs/core.md"));
+    assert.ok(plan.writes.some(write => write.kind === "specification" && write.path === ".grimoire/specs/core/spec.md"));
     assert.ok(plan.writes.some(write => write.path.endsWith("/proposal.md")));
     assert.ok(plan.writes.some(write => write.path.endsWith("/design.md")));
     assert.ok(plan.writes.some(write => write.path.endsWith("/tasks.json")));
     assert.ok(plan.writes.some(write => write.path.endsWith("/deltas/01-core-delta.md")));
     assert.ok(plan.writes.some(write => write.path.endsWith("/evidence/T001.json")));
     assert.ok(plan.writes.some(write => write.path.endsWith("/acceptance.json")));
-    assert.ok(plan.integrationFiles.includes(fixture + "/specs/core.md"));
+    assert.ok(plan.integrationFiles.includes(".grimoire/specs/core/spec.md"));
   });
 });
 
 test("archive apply preserves unrelated requirements and history while updating only the matching capability", () => {
   withFixture(root => {
-    const plan = planArchive(createRequest(root));
-    const result = applyArchivePlan(root, plan);
-    const spec = readFileSync(join(root, fixture, "specs/core.md"), "utf8");
+    const request = createRequest(root);
+    const plan = planArchive(request);
+    const result = applyArchivePlan(request, plan);
+    const spec = readFileSync(join(root, archiveSpecPathForCapability("core")), "utf8");
     assert.equal(result.applied.length, plan.writes.length);
     assert.match(spec, /REQ-CORE-001 — Archive accepted changes/);
     assert.match(spec, /REQ-CORE-010 — Existing behavior with archive support/);
@@ -191,16 +192,16 @@ test("archive apply preserves unrelated requirements and history while updating 
     assert.match(spec, /## History\n\n- Initial baseline recorded before the change\./);
     assert.match(spec, /REQ-CORE-020 — Unrelated preserved behavior/);
     assert.match(spec, /Given an archived change, then retain the earlier audit record\./);
-    assert.ok(existsSync(join(root, "archive/changes/chg-22222222-2222-4222-8222-222222222222/proposal.md")));
-    assert.ok(existsSync(join(root, "archive/changes/chg-22222222-2222-4222-8222-222222222222/tasks.json")));
+    assert.ok(existsSync(join(root, ".grimoire/changes/archive/chg-22222222-2222-4222-8222-222222222222/proposal.md")));
+    assert.ok(existsSync(join(root, ".grimoire/changes/archive/chg-22222222-2222-4222-8222-222222222222/tasks.json")));
   });
 });
 
 test("baseline conflict blocks planning before any archive file is created", () => {
   withFixture(root => {
-    const specPath = join(root, fixture, "specs/core.md");
+    const specPath = join(root, archiveSpecPathForCapability("core"));
     writeFileSync(specPath, readFileSync(specPath, "utf8").replace("Initial baseline", "Concurrent baseline"));
-    const archiveDirectory = "archive/changes/chg-22222222-2222-4222-8222-222222222222";
+    const archiveDirectory = ".grimoire/changes/archive/chg-22222222-2222-4222-8222-222222222222";
     assert.throws(() => planArchive(createRequest(root)), /ARCHIVE_BASE_CONFLICT/);
     assert.equal(existsSync(join(root, archiveDirectory)), false);
   });
@@ -208,32 +209,33 @@ test("baseline conflict blocks planning before any archive file is created", () 
 
 test("apply checks every destination before writing and leaves no partial update on a late conflict", () => {
   withFixture(root => {
-    const plan = planArchive(createRequest(root));
-    const specPath = join(root, fixture, "specs/core.md");
+    const request = createRequest(root);
+    const plan = planArchive(request);
+    const specPath = join(root, archiveSpecPathForCapability("core"));
     writeFileSync(specPath, "Concurrent edit after planning.\n");
-    assert.throws(() => applyArchivePlan(root, plan), /ARCHIVE_PLAN_STALE/);
+    assert.throws(() => applyArchivePlan(request, plan), /ARCHIVE_PLAN_STALE|ARCHIVE_BASE_CONFLICT/);
     assert.equal(readFileSync(specPath, "utf8"), "Concurrent edit after planning.\n");
-    assert.equal(existsSync(join(root, "archive/changes/chg-22222222-2222-4222-8222-222222222222/proposal.md")), false);
+    assert.equal(existsSync(join(root, ".grimoire/changes/archive/chg-22222222-2222-4222-8222-222222222222/proposal.md")), false);
   });
 });
 
 test("an already applied archive is an idempotent no-op", () => {
   withFixture(root => {
     const request = createRequest(root);
-    applyArchivePlan(root, planArchive(request));
+    applyArchivePlan(request, planArchive(request));
     const retry = planArchive(request);
     assert.deepEqual(retry.writes, []);
-    assert.ok(retry.unchangedPaths.includes(fixture + "/specs/core.md"));
-    assert.deepEqual(applyArchivePlan(root, retry), { applied: [], unchanged: retry.unchangedPaths });
+    assert.ok(retry.unchangedPaths.includes(".grimoire/specs/core/spec.md"));
+    assert.deepEqual(applyArchivePlan(request, retry), { applied: [], unchanged: retry.unchangedPaths });
   });
 });
 
 test("an archive destination collision blocks before changing the living specification", () => {
   withFixture(root => {
-    const archiveDirectory = "archive/changes/chg-22222222-2222-4222-8222-222222222222";
+    const archiveDirectory = ".grimoire/changes/archive/chg-22222222-2222-4222-8222-222222222222";
     mkdirSync(join(root, archiveDirectory), { recursive: true });
     writeFileSync(join(root, archiveDirectory, "proposal.md"), "A different archived proposal.\n");
-    const specPath = join(root, fixture, "specs/core.md");
+    const specPath = join(root, archiveSpecPathForCapability("core"));
     const before = readFileSync(specPath, "utf8");
     assert.throws(() => planArchive(createRequest(root)), /ARCHIVE_PATH_CONFLICT/);
     assert.equal(readFileSync(specPath, "utf8"), before);
@@ -276,8 +278,10 @@ test("missing acceptance evidence and invalid redacted logs block the archive", 
 
 test("CLI adapter checks the real Git ref and base snapshot before dry-run or apply", () => {
   withFixture(root => {
+    mkdirSync(join(root, ".grimoire/specs/core"), { recursive: true });
+    cpSync(join(root, fixture, "specs/core.md"), join(root, archiveSpecPathForCapability("core")));
     execFileSync("git", ["-C", root, "init", "-q"]);
-    execFileSync("git", ["-C", root, "add", fixture + "/specs/core.md"]);
+    execFileSync("git", ["-C", root, "add", ".grimoire/specs/core/spec.md"]);
     execFileSync("git", ["-C", root, "-c", "user.name=Archive Test", "-c", "user.email=archive@example.invalid", "commit", "-qm", "approved baseline"]);
     const actualBase = execFileSync("git", ["-C", root, "rev-parse", "HEAD"], { encoding: "utf8" }).trim();
     const changePath = join(root, fixture, "change.json");
@@ -291,9 +295,9 @@ test("CLI adapter checks the real Git ref and base snapshot before dry-run or ap
     const preview = runArchive(request, true);
     assert.equal(preview.state, "planned");
     assert.deepEqual(preview.appliedPaths, []);
-    assert.equal(existsSync(join(root, "archive/changes/chg-22222222-2222-4222-8222-222222222222/proposal.md")), false);
+    assert.equal(existsSync(join(root, ".grimoire/changes/archive/chg-22222222-2222-4222-8222-222222222222/proposal.md")), false);
     const applied = runArchive(request, false);
     assert.equal(applied.state, "applied");
-    assert.ok(applied.appliedPaths.includes(fixture + "/specs/core.md"));
+    assert.ok(applied.appliedPaths.includes(".grimoire/specs/core/spec.md"));
   });
 });
