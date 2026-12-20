@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "changeId": "chg-0bc4519c-198d-4cc9-b12d-fc49db98dbe5",
-  "revision": 4,
+  "revision": 5,
   "tasks": [
     {
       "id": "T001",
@@ -201,7 +201,13 @@
         "templates/**",
         "packages/cli/**",
         "packages/core/**",
+        "package.json",
+        "package-lock.json",
+        "docs/04-command-registry.md",
+        "docs/bootstrap/001-foundation/check-contract.md",
+        "scripts/bootstrap/check-registry.ts",
         "tests/skills/**",
+        "tests/bootstrap/check-registry.test.ts",
         "fixtures/skills/**"
       ],
       "risk": "medium",
@@ -223,6 +229,11 @@
         {
           "criterionId": "T004-AC-03",
           "description": "Version/hash manifest supports safe upgrade, backup/refusal of collisions, and preserves all non-owned skills.",
+          "evidenceType": "automated"
+        },
+        {
+          "criterionId": "T004-AC-04",
+          "description": "The grim-install-skills command and bundled skill templates are registered in the package and public command registry; unit check runs the installer regression suite and CLI behavior matches the documented contract.",
           "evidenceType": "automated"
         }
       ]

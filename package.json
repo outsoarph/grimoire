@@ -11,12 +11,14 @@
   "bin": {
     "grim-init": "./packages/cli/bin/grim-init.ts",
     "grim-status": "./packages/cli/bin/grim-status.ts",
-    "grim-doctor": "./packages/cli/bin/grim-doctor.ts"
+    "grim-doctor": "./packages/cli/bin/grim-doctor.ts",
+    "grim-install-skills": "./packages/cli/bin/grim-install-skills.ts"
   },
   "files": [
     "packages/cli",
     "packages/core",
     "schemas",
-    "templates"
+    "templates",
+    "skills"
   ]
 }

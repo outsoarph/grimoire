@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "changeId": "chg-11111111-1111-4111-8111-111111111111",
+  "revision": 1,
+  "slug": "local-note-capture",
+  "title": "Capture a local text note",
+  "mode": "greenfield",
+  "kind": "feature",
+  "risk": "low",
+  "baseCommit": "1111111111111111111111111111111111111111",
+  "createdAt": "2026-12-19T00:00:00Z",
+  "touchedCapabilities": ["notes"]
+}

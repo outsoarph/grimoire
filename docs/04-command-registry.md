@@ -13,6 +13,7 @@ D = deterministic CLI operation; S = composable agent skill; H = hybrid (skill +
 | Command | Type | Release | Purpose / input | Output and gate |
 |---|---|---:|---|---|
 | grim-init | D | 0.1 | --mode greenfield/brownfield | consumer scaffold; protect existing files, dry-run |
+| grim-install-skills | D | 0.1 | --repo, --target optional | install or safely upgrade bundled `grim-*` skills into `.agents/skills` by default; record package version and SHA-256 per skill; refuse unowned collisions or local edits; preserve non-owned files |
 | grim-doctor | D | 0.1 | configuration + runtime checks | actionable diagnostics, no required mutation |
 | grim-status | D | 0.1 | --change optional | validated readiness, scopes and blockers |
 | grim-constitution | H | 0.1 | create/revise proposed principles | constitution draft; human ratification |
@@ -50,6 +51,7 @@ D = deterministic CLI operation; S = composable agent skill; H = hybrid (skill +
 
 - `--help`, `--json` (one machine-readable result), `--repo <path>`, where applicable `--change <id>`, `--task <id>`, `--ref <full-sha>`.
 - `--dry-run` supports deterministic preview wherever operation writes or publishes: list writes/external effects, perform no mutations or agent execution. Skill-only speculative work may explicitly produce a draft but does not approve it.
+- `grim-install-skills` accepts an optional project-relative `--target` (default `.agents/skills`). Its `.grimoire-manifest.json` records `schemaVersion`, manager, package version, and sorted skill names with SHA-256 hashes of exact `SKILL.md` bytes. An existing unowned skill, invalid manifest, local edit to a managed skill, or unsafe/symlinked destination blocks the operation before writes. Upgrade replaces only unchanged Grimoire-owned files; the installer never deletes consumer files. `--dry-run` lists planned directories and file actions without writing.
 - `--non-interactive` forbids waiting for confirmation, returns blocked when missing decisions. Noninteractive is not a blanket approval.
 - `--runtime <id>` selection must be configured and capability-checked; `--budget-seconds <n>` bounds started run. Never make a network/provider call on hidden fallback.
 - Exit codes and envelope defined in technical specification. User-facing command receipt includes operation, exact scope, applied effects, warnings and next action. Commands operate from repo root or explicit path; reject path escapes.

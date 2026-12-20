@@ -9,6 +9,8 @@ test("registry resolves only fixed approved IDs and bounded argv", () => {
   assert.equal(getCheck("bootstrap-ci")?.state, "executable");
   assert.equal(getCheck("unit")?.state, "executable");
   assert.equal(getCheck("contract")?.state, "executable");
+  const unit = getCheck("unit");
+  assert.equal(unit?.state === "executable" && unit.steps.some(step => step.argv.includes("tests/skills/skill-installer.test.ts")), true);
   for (const id of ["__proto__", "constructor", "curl", "unit;echo injected"]) {
     assert.equal(getCheck(id), undefined);
   }

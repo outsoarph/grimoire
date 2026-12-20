@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "changeId": "chg-22222222-2222-4222-8222-222222222222",
+  "revision": 1,
+  "slug": "list-local-notes",
+  "title": "List local notes",
+  "mode": "brownfield",
+  "kind": "feature",
+  "risk": "low",
+  "baseCommit": "2222222222222222222222222222222222222222",
+  "createdAt": "2026-12-19T00:00:00Z",
+  "touchedCapabilities": ["notes"]
+}
