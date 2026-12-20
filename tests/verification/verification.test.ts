@@ -117,6 +117,7 @@ interface VerificationRuntimeOptions {
   delayMs?: number;
   hangAfterAbort?: boolean;
   mutateWorktree?: boolean;
+  identicalOutput?: boolean;
 }
 
 class VerificationRuntime implements RuntimeAdapter {
@@ -179,7 +180,9 @@ class VerificationRuntime implements RuntimeAdapter {
     if (this.options.mutateWorktree) writeFileSync(join(workspace, "src/first/generated.txt"), "sandboxed check output\n");
     return checks.map(command => {
       const failed = this.options.failedChecks?.includes(command.checkId) ?? false;
-      const output = command.checkId === "unit" ? "ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ123456\n" : "contract passed\n";
+      const output = this.options.identicalOutput
+        ? "shared check output\n"
+        : command.checkId === "unit" ? "ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ123456\n" : "contract passed\n";
       const now = new Date().toISOString();
       return {
         runId: mission.runId,
@@ -456,6 +459,29 @@ test("independent verifier runs reviewed checks on the exact ref and returns red
     assert.ok(result.report.redactedLogs.every(log => log.content.includes("[REDACTED TOKEN]") || log.content.includes("contract passed")));
     assert.deepEqual(result.report.acceptanceCriteria, [{ criterionId: "T001-AC-01", evidenceType: "automated" }]);
     assert.equal(result.report.humanAcceptance.status, "pending");
+  } finally {
+    closeRunnerScenario(scenario);
+  }
+});
+
+test("identical redacted check logs share one content-addressed evidence entry", async () => {
+  const scenario = createRunnerScenario("src/first/result.txt", 30, process.execPath, { identicalOutput: true });
+  try {
+    const result = await runIndependentVerification({
+      manifestValue: scenario.mission,
+      policy: scenario.policy,
+      runtime: scenario.runtime,
+      repositoryRoot: scenario.repository,
+      worktreePath: scenario.worktree,
+      reviewedRef: scenario.reviewedRef,
+      ...acceptanceInputs(),
+      testFirstEvidence: testFirstEvidence(scenario),
+    });
+    assert.equal(result.ok, true, result.ok ? undefined : result.message);
+    if (result.ok) {
+      assert.equal(result.report.redactedLogs.length, 1);
+      assert.equal(new Set(result.report.checks.map(check => check.redactedLogRef)).size, 1);
+    }
   } finally {
     closeRunnerScenario(scenario);
   }
