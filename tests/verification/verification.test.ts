@@ -409,7 +409,7 @@ test("automated acceptance log references must belong to a passing check", () =>
   const failedRef = "sha256:" + createHash("sha256").update(failedContent).digest("hex");
   const failedCheckLog = createVerificationReport(receipt({
     checkResults: receipt().checkResults.map(result => result.checkId === "unit"
-      ? { ...result, status: "failed", exitCode: 1, redactedLogRef: failedRef }
+      ? { ...result, status: "failed" as const, exitCode: 1, redactedLogRef: failedRef }
       : result),
     redactedLogs: [...receipt().redactedLogs, { ref: failedRef, redacted: true, content: failedContent }],
     acceptanceEvidence: [
