@@ -346,7 +346,7 @@ function testFirstEvidence(scenario: RunnerScenario, implementationPath = "src/f
 test("passing evidence binds exact checks and ref while leaving human acceptance pending", () => {
   const report = createVerificationReport(receipt());
   assert.equal(report.automatedStatus, "passed");
-  assert.equal(report.readyForHumanReview, true);
+  assert.equal(report.readyForHumanReview, true, JSON.stringify(report.blockers));
   assert.equal(report.evaluatedRef, reviewedRef);
   assert.equal(report.checks.length, 2);
   assert.deepEqual(report.outOfScopePaths, []);
@@ -432,8 +432,12 @@ test("canonical redaction markers are not treated as live secrets", () => {
     ...input,
     checkResults: input.checkResults.map(result => ({ ...result, redactedLogRef: ref })),
     redactedLogs: [{ ref, redacted: true, content }],
+    acceptanceEvidence: [
+      { criterionId: "T007-AC-01", evidenceType: "automated", evidenceRefs: ["check:unit:1"] },
+      { criterionId: "T007-AC-03", evidenceType: "manual", evidenceRefs: ["manual:maintainer-review"] },
+    ],
   });
-  assert.equal(report.readyForHumanReview, true);
+  assert.equal(report.readyForHumanReview, true, JSON.stringify(report.blockers));
   assert.equal(report.blockers.some(blocker => blocker.code === "CHECK_LOG_UNREDACTED_OR_INVALID"), false);
 });
 
@@ -463,7 +467,7 @@ test("independent verifier runs reviewed checks on the exact ref and returns red
       ...acceptanceInputs(),
       testFirstEvidence: testFirstEvidence(scenario),
     });
-    assert.equal(result.ok, true, result.ok ? undefined : result.message);
+    assert.equal(result.ok, true, result.ok ? undefined : JSON.stringify(result.report?.blockers));
     if (!result.ok) return;
     assert.equal(result.report.automatedStatus, "passed");
     assert.equal(result.report.evaluatedRef, scenario.reviewedRef);
@@ -516,7 +520,7 @@ test("quoted credentials with spaces are fully removed from returned log evidenc
       ...acceptanceInputs(),
       testFirstEvidence: testFirstEvidence(scenario),
     });
-    assert.equal(result.ok, true, result.ok ? undefined : result.message);
+    assert.equal(result.ok, true, result.ok ? undefined : JSON.stringify(result.report?.blockers));
     if (result.ok) {
       const unitLog = result.report.redactedLogs.find(log => log.content.includes("stdout:"));
       assert.ok(unitLog);
