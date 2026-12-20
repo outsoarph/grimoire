@@ -7,8 +7,11 @@ import { join } from "node:path";
 import test from "node:test";
 import { createScopeApproval, type ApprovalEvaluationContext } from "../../packages/core/src/approval.ts";
 import { createMissionManifest, type MissionManifest, type MissionPolicyContext } from "../../packages/core/src/mission.ts";
+import { runtimeMissionBinding, type RuntimeAdapter, type RuntimeCapabilities, type RuntimeCheckCommand, type RuntimeCheckReceipt, type RuntimeReceipt } from "../../packages/core/src/runtime.ts";
 import {
   createVerificationReport,
+  type VerificationAcceptanceCriterion,
+  type VerificationAcceptanceEvidence,
   type VerificationEvidenceInput,
 } from "../../packages/core/src/verification.ts";
 import { renderVerificationReport, runIndependentVerification } from "../../packages/cli/src/verification-runner.ts";
@@ -100,14 +103,108 @@ interface RunnerScenario {
   worktree: string;
   mission: MissionManifest;
   policy: MissionPolicyContext;
+  testCommit: string;
   reviewedRef: string;
+  runtime: VerificationRuntime;
+}
+
+interface VerificationRuntimeOptions {
+  networkDenyEnforced?: boolean;
+  filesystemSandboxEnforced?: boolean;
+  supportsCancellation?: boolean;
+  failedChecks?: readonly string[];
+  delayMs?: number;
+  hangAfterAbort?: boolean;
+  mutateWorktree?: boolean;
+}
+
+class VerificationRuntime implements RuntimeAdapter {
+  readonly runtimeId = "fake";
+  checksStarted = 0;
+  private readonly options: VerificationRuntimeOptions;
+
+  constructor(options: VerificationRuntimeOptions = {}) {
+    this.options = options;
+  }
+
+  async capabilities(mission: MissionManifest, timeoutMs: number, _signal: AbortSignal): Promise<RuntimeCapabilities> {
+    return {
+      runtimeId: this.runtimeId,
+      available: true,
+      maximumWallSeconds: 120,
+      supportsCancellation: this.options.supportsCancellation ?? true,
+      networkDenyEnforced: this.options.networkDenyEnforced ?? true,
+      filesystemSandboxEnforced: this.options.filesystemSandboxEnforced ?? true,
+      binding: runtimeMissionBinding(mission, timeoutMs),
+    };
+  }
+
+  async start(mission: MissionManifest, _workspace: string, _timeoutMs: number, _signal: AbortSignal): Promise<RuntimeReceipt> {
+    return {
+      runId: mission.runId,
+      status: "completed",
+      startedAt: new Date().toISOString(),
+      finishedAt: new Date().toISOString(),
+      exitCode: 0,
+      processId: null,
+      stdoutSummary: "",
+      stderrSummary: "",
+    };
+  }
+
+  async runChecks(
+    mission: MissionManifest,
+    workspace: string,
+    checks: readonly RuntimeCheckCommand[],
+    _timeoutMs: number,
+    signal: AbortSignal,
+  ): Promise<RuntimeCheckReceipt[]> {
+    this.checksStarted += 1;
+    if (this.options.hangAfterAbort) {
+      return new Promise(resolve => setTimeout(() => resolve([]), 1_000));
+    }
+    if (this.options.delayMs !== undefined) {
+      await new Promise<void>((resolve, reject) => {
+        const timer = setTimeout(resolve, this.options.delayMs);
+        signal.addEventListener("abort", () => {
+          clearTimeout(timer);
+          reject(new Error("Verification runtime stopped the check process tree."));
+        }, { once: true });
+      });
+    }
+    if (this.options.mutateWorktree) writeFileSync(join(workspace, "src/first/generated.txt"), "sandboxed check output\n");
+    return checks.map(command => {
+      const failed = this.options.failedChecks?.includes(command.checkId) ?? false;
+      const output = command.checkId === "unit" ? "ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ123456\n" : "contract passed\n";
+      const now = new Date().toISOString();
+      return {
+        runId: mission.runId,
+        baseCommit: mission.baseCommit,
+        checkId: command.checkId,
+        step: command.step,
+        commandDigest: command.commandDigest,
+        status: failed ? "failed" as const : "passed" as const,
+        startedAt: now,
+        finishedAt: now,
+        exitCode: failed ? 1 : 0,
+        stdoutSummary: output,
+        stderrSummary: "",
+      };
+    });
+  }
 }
 
 function git(repository: string, ...args: string[]): string {
   return execFileSync("git", ["-C", repository, ...args], { encoding: "utf8" }).trim();
 }
 
-function createRunnerScenario(unitScript = "process.stdout.write('ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ123456\\n')", changedPath = "src/first/result.txt", budgetSeconds = 30): RunnerScenario {
+function createRunnerScenario(
+  changedPath = "src/first/result.txt",
+  budgetSeconds = 30,
+  executable = process.execPath,
+  options: VerificationRuntimeOptions = {},
+  preexistingTest = false,
+): RunnerScenario {
   const temp = mkdtempSync(join(tmpdir(), "grimoire-verification-"));
   const repository = join(temp, "repository");
   mkdirSync(repository);
@@ -115,7 +212,7 @@ function createRunnerScenario(unitScript = "process.stdout.write('ghp_ABCDEFGHIJ
   git(repository, "config", "user.name", "Verification Fixture");
   git(repository, "config", "user.email", "verification-fixture@example.invalid");
   mkdirSync(join(repository, "src/first"), { recursive: true });
-  writeFileSync(join(repository, "src/first/verification.test.js"), "// approved test evidence\n");
+  if (preexistingTest) writeFileSync(join(repository, "src/first/verification.test.js"), "// test predates implementation\n");
   writeFileSync(join(repository, "src/base.txt"), "base checkout\n");
   git(repository, "add", "--all");
   git(repository, "commit", "--quiet", "-m", "approved base");
@@ -134,8 +231,8 @@ function createRunnerScenario(unitScript = "process.stdout.write('ghp_ABCDEFGHIJ
   task.checks = ["unit", "contract"];
   writeFileSync(taskGraphPath, JSON.stringify(taskGraph, null, 2) + "\n");
   const definitions = new Map<string, unknown>([
-    ["unit", { state: "executable", steps: [{ argv: [process.execPath, "-e", unitScript], timeoutMs: 5_000 }] }],
-    ["contract", { state: "executable", steps: [{ argv: [process.execPath, "-e", "process.stdout.write('contract passed\\n')"], timeoutMs: 5_000 }] }],
+    ["unit", { state: "executable", steps: [{ argv: [executable, "-e", "unit"], timeoutMs: 5_000 }] }],
+    ["contract", { state: "executable", steps: [{ argv: [process.execPath, "-e", "contract"], timeoutMs: 5_000 }] }],
   ]);
   git(repository, "add", "--all");
   git(repository, "commit", "--quiet", "-m", "validated verification task");
@@ -196,37 +293,42 @@ function createRunnerScenario(unitScript = "process.stdout.write('ghp_ABCDEFGHIJ
 
   const worktree = join(temp, "worktree");
   execFileSync("git", ["clone", "--quiet", repository, worktree]);
+  git(worktree, "config", "user.name", "Verification Fixture");
+  git(worktree, "config", "user.email", "verification-fixture@example.invalid");
   git(worktree, "checkout", "--quiet", "--detach", baseCommit);
+  if (!preexistingTest) {
+    mkdirSync(join(worktree, "src/first"), { recursive: true });
+    writeFileSync(join(worktree, "src/first/verification.test.js"), "// test added before implementation\n");
+    git(worktree, "add", "--", "src/first/verification.test.js");
+    git(worktree, "commit", "--quiet", "-m", "add verification test first");
+  }
+  const testCommit = git(worktree, "rev-parse", "HEAD");
   mkdirSync(join(worktree, changedPath, ".."), { recursive: true });
   writeFileSync(join(worktree, changedPath), "reviewed implementation\n");
   git(worktree, "add", "--all");
-  git(worktree, "commit", "--quiet", "-m", "implementation after existing test evidence");
+  git(worktree, "commit", "--quiet", "-m", "implement after verification test");
   const reviewedRef = git(worktree, "rev-parse", "HEAD");
-  return { temp, repository, worktree, mission: created.mission, policy, reviewedRef };
+  return { temp, repository, worktree, mission: created.mission, policy, testCommit, reviewedRef, runtime: new VerificationRuntime(options) };
 }
 
 function closeRunnerScenario(scenario: RunnerScenario): void {
   rmSync(scenario.temp, { recursive: true, force: true });
 }
 
-function acceptanceInputs(): { acceptanceCriteria: VerificationAcceptanceCriterion[]; acceptanceEvidence: VerificationAcceptanceEvidence[] } {
-  const acceptanceCriteria = [
-    { criterionId: "T007-AC-01", evidenceType: "automated" as const },
-    { criterionId: "T007-AC-02", evidenceType: "automated" as const },
-    { criterionId: "T007-AC-03", evidenceType: "automated" as const },
-  ];
-  const acceptanceEvidence = acceptanceCriteria.map(criterion => ({
-    criterionId: criterion.criterionId,
-    evidenceType: "automated" as const,
-    evidenceRefs: ["check:unit:1", "check:contract:1"],
-  }));
-  return { acceptanceCriteria, acceptanceEvidence };
+function acceptanceInputs(): { acceptanceEvidence: VerificationAcceptanceEvidence[] } {
+  return {
+    acceptanceEvidence: [{
+      criterionId: "T001-AC-01",
+      evidenceType: "automated",
+      evidenceRefs: ["check:unit:1", "check:contract:1"],
+    }],
+  };
 }
 
 function testFirstEvidence(scenario: RunnerScenario, implementationPath = "src/first/result.txt"): NonNullable<VerificationEvidenceInput["testFirstEvidence"]> {
   return {
     kind: "test-first",
-    testCommit: scenario.mission.baseCommit,
+    testCommit: scenario.testCommit,
     testPath: "src/first/verification.test.js",
     implementationCommit: scenario.reviewedRef,
     implementationPath,
@@ -240,6 +342,7 @@ test("passing evidence binds exact checks and ref while leaving human acceptance
   assert.equal(report.evaluatedRef, reviewedRef);
   assert.equal(report.checks.length, 2);
   assert.deepEqual(report.outOfScopePaths, []);
+  assert.deepEqual(report.writePaths, ["packages/core/**", "packages/cli/**", "tests/verification/**"]);
   assert.equal(report.acceptanceEvidence.length, 2);
   assert.equal(report.humanAcceptance.status, "pending");
 });
@@ -286,6 +389,33 @@ test("acceptance gaps and unreviewed test-first exceptions block readiness", () 
   assert.equal(authorizedException.readyForHumanReview, true);
 });
 
+test("automated acceptance log references must belong to a passing check", () => {
+  const unrelatedContent = "unrelated diagnostic\n";
+  const unrelatedRef = "sha256:" + createHash("sha256").update(unrelatedContent).digest("hex");
+  const unrelated = createVerificationReport(receipt({
+    redactedLogs: [...receipt().redactedLogs, { ref: unrelatedRef, redacted: true, content: unrelatedContent }],
+    acceptanceEvidence: [
+      { criterionId: "T007-AC-01", evidenceType: "automated", evidenceRefs: [`log:${unrelatedRef}`] },
+      { criterionId: "T007-AC-03", evidenceType: "manual", evidenceRefs: ["manual:maintainer-review"] },
+    ],
+  }));
+  assert.ok(unrelated.blockers.some(blocker => blocker.code === "ACCEPTANCE_EVIDENCE_REFERENCE_INVALID"));
+
+  const failedContent = "unit failed\n";
+  const failedRef = "sha256:" + createHash("sha256").update(failedContent).digest("hex");
+  const failedCheckLog = createVerificationReport(receipt({
+    checkResults: receipt().checkResults.map(result => result.checkId === "unit"
+      ? { ...result, status: "failed", exitCode: 1, redactedLogRef: failedRef }
+      : result),
+    redactedLogs: [...receipt().redactedLogs, { ref: failedRef, redacted: true, content: failedContent }],
+    acceptanceEvidence: [
+      { criterionId: "T007-AC-01", evidenceType: "automated", evidenceRefs: [`log:${failedRef}`] },
+      { criterionId: "T007-AC-03", evidenceType: "manual", evidenceRefs: ["manual:maintainer-review"] },
+    ],
+  }));
+  assert.ok(failedCheckLog.blockers.some(blocker => blocker.code === "ACCEPTANCE_EVIDENCE_REFERENCE_INVALID"));
+});
+
 test("verification evidence serializes as a review gate contract without accepting the change", () => {
   const report = JSON.parse(JSON.stringify(createVerificationReport(receipt()))) as ReturnType<typeof createVerificationReport>;
   assert.equal(report.schemaVersion, 1);
@@ -305,6 +435,7 @@ test("independent verifier runs reviewed checks on the exact ref and returns red
     const result = runIndependentVerification({
       manifestValue: scenario.mission,
       policy: scenario.policy,
+      runtime: scenario.runtime,
       repositoryRoot: scenario.repository,
       worktreePath: scenario.worktree,
       reviewedRef: scenario.reviewedRef,
@@ -315,10 +446,11 @@ test("independent verifier runs reviewed checks on the exact ref and returns red
     if (!result.ok) return;
     assert.equal(result.report.automatedStatus, "passed");
     assert.equal(result.report.evaluatedRef, scenario.reviewedRef);
-    assert.deepEqual(result.report.changedPaths, ["src/first/result.txt"]);
+    assert.deepEqual(result.report.changedPaths, ["src/first/result.txt", "src/first/verification.test.js"]);
     assert.equal(result.report.checks.length, 2);
     assert.ok(result.report.redactedLogs.length >= 2);
     assert.ok(result.report.redactedLogs.every(log => log.content.includes("[REDACTED TOKEN]") || log.content.includes("contract passed")));
+    assert.deepEqual(result.report.acceptanceCriteria, [{ criterionId: "T001-AC-01", evidenceType: "automated" }]);
     assert.equal(result.report.humanAcceptance.status, "pending");
   } finally {
     closeRunnerScenario(scenario);
@@ -326,11 +458,12 @@ test("independent verifier runs reviewed checks on the exact ref and returns red
 });
 
 test("independent verifier records failed checks and blocks out-of-scope reviewed changes", () => {
-  const scenario = createRunnerScenario("process.exit(1)", "README.md");
+  const scenario = createRunnerScenario("README.md", 30, process.execPath, { failedChecks: ["unit"] });
   try {
     const result = runIndependentVerification({
       manifestValue: scenario.mission,
       policy: scenario.policy,
+      runtime: scenario.runtime,
       repositoryRoot: scenario.repository,
       worktreePath: scenario.worktree,
       reviewedRef: scenario.reviewedRef,
@@ -355,6 +488,7 @@ test("independent verifier rejects a different reviewed ref before running check
     const result = runIndependentVerification({
       manifestValue: scenario.mission,
       policy: scenario.policy,
+      runtime: scenario.runtime,
       repositoryRoot: scenario.repository,
       worktreePath: scenario.worktree,
       reviewedRef: scenario.mission.baseCommit,
@@ -369,11 +503,12 @@ test("independent verifier rejects a different reviewed ref before running check
 });
 
 test("independent verifier blocks checks that mutate the evaluated worktree", () => {
-  const scenario = createRunnerScenario("require('node:fs').writeFileSync('src/first/generated.txt', 'check output\\n')");
+  const scenario = createRunnerScenario("src/first/result.txt", 30, process.execPath, { mutateWorktree: true });
   try {
     const result = runIndependentVerification({
       manifestValue: scenario.mission,
       policy: scenario.policy,
+      runtime: scenario.runtime,
       repositoryRoot: scenario.repository,
       worktreePath: scenario.worktree,
       reviewedRef: scenario.reviewedRef,
@@ -391,11 +526,12 @@ test("independent verifier blocks checks that mutate the evaluated worktree", ()
 });
 
 test("independent verifier records checks not run after the verification budget expires", () => {
-  const scenario = createRunnerScenario("while (true) {}", "src/first/result.txt", 2);
+  const scenario = createRunnerScenario("src/first/result.txt", 2, process.execPath, { delayMs: 4_000 });
   try {
     const result = runIndependentVerification({
       manifestValue: scenario.mission,
       policy: scenario.policy,
+      runtime: scenario.runtime,
       repositoryRoot: scenario.repository,
       worktreePath: scenario.worktree,
       reviewedRef: scenario.reviewedRef,
@@ -408,6 +544,145 @@ test("independent verifier records checks not run after the verification budget 
       assert.equal(result.report?.checks.find(item => item.checkId === "contract")?.status, "not-run");
       assert.equal(result.report?.verificationDeadlineMet, false);
     }
+  } finally {
+    closeRunnerScenario(scenario);
+  }
+});
+
+test("independent verifier rejects the source checkout and descendants before check execution", () => {
+  const scenario = createRunnerScenario();
+  const nested = join(scenario.repository, "nested-worktree");
+  mkdirSync(nested);
+  try {
+    for (const worktreePath of [scenario.repository, nested]) {
+      const result = runIndependentVerification({
+        manifestValue: scenario.mission,
+        policy: scenario.policy,
+        runtime: scenario.runtime,
+        repositoryRoot: scenario.repository,
+        worktreePath,
+        reviewedRef: scenario.reviewedRef,
+        ...acceptanceInputs(),
+        testFirstEvidence: testFirstEvidence(scenario),
+      });
+      assert.equal(result.ok, false);
+      if (!result.ok) assert.equal(result.code, "VERIFICATION_SOURCE_CHECKOUT_REJECTED");
+    }
+    assert.equal(scenario.runtime.checksStarted, 0);
+  } finally {
+    closeRunnerScenario(scenario);
+  }
+});
+
+test("independent verifier requires runtime network, filesystem and cancellation guarantees", () => {
+  for (const options of [
+    { networkDenyEnforced: false },
+    { filesystemSandboxEnforced: false },
+    { supportsCancellation: false },
+  ]) {
+    const scenario = createRunnerScenario("src/first/result.txt", 30, process.execPath, options);
+    try {
+      const result = runIndependentVerification({
+        manifestValue: scenario.mission,
+        policy: scenario.policy,
+        runtime: scenario.runtime,
+        repositoryRoot: scenario.repository,
+        worktreePath: scenario.worktree,
+        reviewedRef: scenario.reviewedRef,
+        ...acceptanceInputs(),
+        testFirstEvidence: testFirstEvidence(scenario),
+      });
+      assert.equal(result.ok, false);
+      if (!result.ok) assert.equal(result.code, "VERIFICATION_RUNTIME_UNSAFE");
+      assert.equal(scenario.runtime.checksStarted, 0);
+    } finally {
+      closeRunnerScenario(scenario);
+    }
+  }
+});
+
+test("independent verifier rejects PATH-resolved check executables", () => {
+  const scenario = createRunnerScenario("src/first/result.txt", 30, "node");
+  try {
+    const result = runIndependentVerification({
+      manifestValue: scenario.mission,
+      policy: scenario.policy,
+      runtime: scenario.runtime,
+      repositoryRoot: scenario.repository,
+      worktreePath: scenario.worktree,
+      reviewedRef: scenario.reviewedRef,
+      ...acceptanceInputs(),
+      testFirstEvidence: testFirstEvidence(scenario),
+    });
+    assert.equal(result.ok, false);
+    if (!result.ok) {
+      assert.equal(result.code, "VERIFICATION_BLOCKED");
+      assert.ok(result.report?.blockers.some(blocker => blocker.code === "CHECK_EXECUTABLE_UNTRUSTED"));
+    }
+    assert.equal(scenario.runtime.checksStarted, 0);
+  } finally {
+    closeRunnerScenario(scenario);
+  }
+});
+
+test("independent verifier rejects acceptance evidence that differs from the validated task", () => {
+  const scenario = createRunnerScenario();
+  try {
+    const result = runIndependentVerification({
+      manifestValue: scenario.mission,
+      policy: scenario.policy,
+      runtime: scenario.runtime,
+      repositoryRoot: scenario.repository,
+      worktreePath: scenario.worktree,
+      reviewedRef: scenario.reviewedRef,
+      acceptanceEvidence: [{ criterionId: "T007-AC-01", evidenceType: "automated", evidenceRefs: ["check:unit:1"] }],
+      testFirstEvidence: testFirstEvidence(scenario),
+    });
+    assert.equal(result.ok, false);
+    if (!result.ok) {
+      assert.ok(result.report?.blockers.some(blocker => blocker.code === "ACCEPTANCE_EVIDENCE_UNEXPECTED"));
+      assert.ok(result.report?.blockers.some(blocker => blocker.code === "ACCEPTANCE_EVIDENCE_MISSING"));
+    }
+  } finally {
+    closeRunnerScenario(scenario);
+  }
+});
+
+test("independent verifier rejects test evidence whose commit did not change the test path", () => {
+  const scenario = createRunnerScenario("src/first/result.txt", 30, process.execPath, {}, true);
+  try {
+    const result = runIndependentVerification({
+      manifestValue: scenario.mission,
+      policy: scenario.policy,
+      runtime: scenario.runtime,
+      repositoryRoot: scenario.repository,
+      worktreePath: scenario.worktree,
+      reviewedRef: scenario.reviewedRef,
+      ...acceptanceInputs(),
+      testFirstEvidence: testFirstEvidence(scenario),
+    });
+    assert.equal(result.ok, false);
+    if (!result.ok) assert.ok(result.report?.blockers.some(blocker => blocker.code === "TEST_FIRST_EVIDENCE_INVALID"));
+  } finally {
+    closeRunnerScenario(scenario);
+  }
+});
+
+test("independent verifier does not collect final evidence before process-tree cancellation is acknowledged", () => {
+  const scenario = createRunnerScenario("src/first/result.txt", 2, process.execPath, { hangAfterAbort: true });
+  try {
+    const result = runIndependentVerification({
+      manifestValue: scenario.mission,
+      policy: scenario.policy,
+      runtime: scenario.runtime,
+      repositoryRoot: scenario.repository,
+      worktreePath: scenario.worktree,
+      reviewedRef: scenario.reviewedRef,
+      ...acceptanceInputs(),
+      testFirstEvidence: testFirstEvidence(scenario),
+    });
+    assert.equal(result.ok, false);
+    if (!result.ok) assert.equal(result.code, "VERIFICATION_RUNTIME_INDETERMINATE");
   } finally {
     closeRunnerScenario(scenario);
   }
