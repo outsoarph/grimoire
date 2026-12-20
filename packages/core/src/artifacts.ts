@@ -316,6 +316,16 @@ function scopePattern(scope: string): RegExp {
   return new RegExp(source + "$" );
 }
 
+/** Return true only when a concrete repository path is covered by an approved write scope. */
+export function matchesWriteScope(path: string, writePaths: readonly string[]): boolean {
+  try {
+    const candidate = safeRelativePath(path, "changed path");
+    return writePaths.some(scope => scopePattern(normalizeScope(scope)).test(candidate));
+  } catch {
+    return false;
+  }
+}
+
 function scopesOverlap(left: string, right: string): boolean {
   const leftPattern = left.includes("*");
   const rightPattern = right.includes("*");
