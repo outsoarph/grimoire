@@ -1,10 +1,11 @@
 import { createHash } from "node:crypto";
 import { realpathSync } from "node:fs";
 import { spawnSync } from "node:child_process";
-import { createVerificationReport, type ExpectedVerificationCheck, type RedactedLogEvidence, type TestFirstEvidence, type VerificationAcceptanceCriterion, type VerificationAcceptanceEvidence, type VerificationCheckEvidence, type VerificationReport } from "../../core/src/verification.ts";
+import { isAbsolute, relative, sep } from "node:path";
+import { createVerificationReport, type AcceptanceEvidenceType, type ExpectedVerificationCheck, type RedactedLogEvidence, type TestFirstEvidence, type VerificationAcceptanceCriterion, type VerificationAcceptanceEvidence, type VerificationCheckEvidence, type VerificationReport } from "../../core/src/verification.ts";
 import { validateMissionManifest, type MissionManifest, type MissionPolicyContext } from "../../core/src/mission.ts";
-import { resolveCheckCommands } from "./mission-runner.ts";
-import type { RuntimeCheckCommand } from "../../core/src/runtime.ts";
+import { callBounded, resolveCheckCommands, validCapabilities } from "./mission-runner.ts";
+import type { RuntimeAdapter, RuntimeCapabilities, RuntimeCheckCommand, RuntimeCheckReceipt } from "../../core/src/runtime.ts";
 import { matchesWriteScope } from "../../core/src/artifacts.ts";
 import { listWorktreeChangedPaths, WorktreeError } from "../../git/src/worktree.ts";
 
@@ -13,17 +14,17 @@ const MAX_GIT_TIMEOUT_MS = 15_000;
 export interface IndependentVerificationRequest {
   manifestValue: unknown;
   policy: MissionPolicyContext;
+  runtime: RuntimeAdapter;
   repositoryRoot: string;
   worktreePath: string;
   reviewedRef: string;
-  acceptanceCriteria: VerificationAcceptanceCriterion[];
   acceptanceEvidence: VerificationAcceptanceEvidence[];
   testFirstEvidence?: TestFirstEvidence;
 }
 
 export type IndependentVerificationResult =
   | { ok: true; report: VerificationReport }
-  | { ok: false; code: string; message: string; report?: VerificationReport };
+  | { ok: false; code: string; message: string; report?: VerificationReport; indeterminate?: boolean };
 
 interface GitResult {
   status: number | null;
@@ -58,6 +59,22 @@ function cleanWorktree(path: string, deadlineMs: number): boolean {
   return status.length === 0 && untracked.length === 0;
 }
 
+function isWithin(root: string, candidate: string): boolean {
+  const pathFromRoot = relative(root, candidate);
+  return pathFromRoot === "" || (pathFromRoot !== ".." && !pathFromRoot.startsWith(`..${sep}`) && !isAbsolute(pathFromRoot));
+}
+
+function copyMission(mission: MissionManifest): MissionManifest {
+  return {
+    ...mission,
+    contextRefs: [...mission.contextRefs],
+    writePaths: [...mission.writePaths],
+    checks: [...mission.checks],
+    budget: { ...mission.budget },
+    remoteEffects: [...mission.remoteEffects],
+  };
+}
+
 function resolveChecks(mission: MissionManifest, policy: MissionPolicyContext): {
   expected: ExpectedVerificationCheck[];
   commands: Map<string, RuntimeCheckCommand>;
@@ -72,6 +89,19 @@ function resolveChecks(mission: MissionManifest, policy: MissionPolicyContext): 
         commandDigest: null,
         timeoutMs: 1,
         unavailableReason: resolution.code,
+      })),
+      commands: new Map(),
+      complete: false,
+    };
+  }
+  if (resolution.commands.some(command => !isAbsolute(command.argv[0]!))) {
+    return {
+      expected: resolution.commands.map(command => ({
+        checkId: command.checkId,
+        step: command.step,
+        commandDigest: null,
+        timeoutMs: command.timeoutMs,
+        unavailableReason: "CHECK_EXECUTABLE_UNTRUSTED",
       })),
       commands: new Map(),
       complete: false,
@@ -102,8 +132,49 @@ function logEvidence(content: string): RedactedLogEvidence {
   return { ref, redacted: true, content };
 }
 
+function checkEvidenceFromRuntime(
+  value: unknown,
+  mission: MissionManifest,
+  evaluatedRef: string,
+): { checks: VerificationCheckEvidence[]; logs: RedactedLogEvidence[] } {
+  const checks: VerificationCheckEvidence[] = [];
+  const logs: RedactedLogEvidence[] = [];
+  if (!Array.isArray(value)) return { checks, logs };
+  for (const item of value) {
+    if (typeof item !== "object" || item === null || Array.isArray(item)) continue;
+    const receipt = item as Partial<RuntimeCheckReceipt>;
+    if (typeof receipt.checkId !== "string" || !Number.isSafeInteger(receipt.step)) continue;
+    const status = receipt.status === "passed" || receipt.status === "failed" || receipt.status === "not-run"
+      ? receipt.status
+      : "failed";
+    let redactedLogRef: string | undefined;
+    if (status !== "not-run" && typeof receipt.stdoutSummary === "string" && typeof receipt.stderrSummary === "string") {
+      const log = logEvidence(redactLog(JSON.stringify({ stdout: receipt.stdoutSummary, stderr: receipt.stderrSummary })));
+      logs.push(log);
+      redactedLogRef = log.ref;
+    }
+    checks.push({
+      runId: typeof receipt.runId === "string" ? receipt.runId : "",
+      baseCommit: typeof receipt.baseCommit === "string" ? receipt.baseCommit : "",
+      evaluatedRef,
+      checkId: receipt.checkId,
+      step: receipt.step as number,
+      commandDigest: typeof receipt.commandDigest === "string" ? receipt.commandDigest : null,
+      status,
+      startedAt: status === "not-run" ? null : typeof receipt.startedAt === "string" ? receipt.startedAt : null,
+      finishedAt: status === "not-run" ? null : typeof receipt.finishedAt === "string" ? receipt.finishedAt : null,
+      observedAt: new Date().toISOString(),
+      exitCode: status === "not-run" || receipt.exitCode === null ? null : typeof receipt.exitCode === "number" ? receipt.exitCode : null,
+      ...(redactedLogRef ? { redactedLogRef } : {}),
+      ...(status === "not-run" ? { reason: "The trusted runtime recorded this check as not run." } : {}),
+    });
+  }
+  return { checks, logs };
+}
+
 function verifyTestFirstEvidence(
   worktreePath: string,
+  baseCommit: string,
   reviewedRef: string,
   writePaths: readonly string[],
   evidence: TestFirstEvidence | undefined,
@@ -112,63 +183,26 @@ function verifyTestFirstEvidence(
 ): boolean {
   if (!evidence) return false;
   if (evidence.kind === "reviewed-exception") {
-    return authorizedReviewers.has(evidence.reviewer) && evidence.reason.trim().length >= 10 && evidence.reviewRef.trim().length >= 8;
+    return typeof evidence.reviewer === "string" && authorizedReviewers.has(evidence.reviewer) &&
+      typeof evidence.reason === "string" && evidence.reason.trim().length >= 10 &&
+      typeof evidence.reviewRef === "string" && evidence.reviewRef.trim().length >= 8;
   }
+  if (!/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(evidence.testCommit) ||
+      !/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(evidence.implementationCommit) ||
+      evidence.testCommit === evidence.implementationCommit) return false;
   if (!matchesWriteScope(evidence.testPath, writePaths) || !matchesWriteScope(evidence.implementationPath, writePaths)) return false;
   try {
-    if (gitUntil(worktreePath, ["merge-base", "--is-ancestor", evidence.testCommit, evidence.implementationCommit], deadlineMs).status !== 0 ||
+    if (gitUntil(worktreePath, ["merge-base", "--is-ancestor", baseCommit, evidence.testCommit], deadlineMs).status !== 0 ||
+        gitUntil(worktreePath, ["merge-base", "--is-ancestor", evidence.testCommit, evidence.implementationCommit], deadlineMs).status !== 0 ||
         gitUntil(worktreePath, ["merge-base", "--is-ancestor", evidence.implementationCommit, reviewedRef], deadlineMs).status !== 0) return false;
-    return gitUntil(worktreePath, ["cat-file", "-e", `${evidence.testCommit}:${evidence.testPath}`], deadlineMs).status === 0 &&
+    const testPathChanged = scalar(gitUntil(worktreePath, ["diff-tree", "--no-commit-id", "--name-only", "-r", "--first-parent", evidence.testCommit, "--", evidence.testPath], deadlineMs).stdout) === evidence.testPath;
+    const implementationPathChanged = scalar(gitUntil(worktreePath, ["diff-tree", "--no-commit-id", "--name-only", "-r", "--first-parent", evidence.implementationCommit, "--", evidence.implementationPath], deadlineMs).stdout) === evidence.implementationPath;
+    return testPathChanged && implementationPathChanged &&
+      gitUntil(worktreePath, ["cat-file", "-e", `${evidence.testCommit}:${evidence.testPath}`], deadlineMs).status === 0 &&
       gitUntil(worktreePath, ["cat-file", "-e", `${evidence.implementationCommit}:${evidence.implementationPath}`], deadlineMs).status === 0;
   } catch {
     return false;
   }
-}
-
-function runCommand(
-  command: RuntimeCheckCommand,
-  mission: MissionManifest,
-  evaluatedRef: string,
-  worktreePath: string,
-  timeoutMs: number,
-): { result: VerificationCheckEvidence; log: RedactedLogEvidence } {
-  const commandStartedAt = Date.now();
-  const result = spawnSync(command.argv[0]!, command.argv.slice(1), {
-    cwd: worktreePath,
-    shell: false,
-    timeout: Math.min(command.timeoutMs, timeoutMs),
-    killSignal: "SIGKILL",
-    windowsHide: true,
-    encoding: "utf8",
-    maxBuffer: 1_048_576,
-    env: { PATH: process.env.PATH ?? "", LANG: "C", LC_ALL: "C" },
-    stdio: ["ignore", "pipe", "pipe"],
-  });
-  const finishedAt = Date.now();
-  const status = !result.error && result.status === 0 && !result.signal ? "passed" : "failed";
-  const content = redactLog(JSON.stringify({
-    stdout: typeof result.stdout === "string" ? result.stdout : "",
-    stderr: typeof result.stderr === "string" ? result.stderr : "",
-    error: result.error?.message ?? "",
-  }));
-  const log = logEvidence(content);
-  return {
-    result: {
-      runId: mission.runId,
-      baseCommit: mission.baseCommit,
-      evaluatedRef,
-      checkId: command.checkId,
-      step: command.step,
-      commandDigest: command.commandDigest,
-      status,
-      startedAt: new Date(commandStartedAt).toISOString(),
-      finishedAt: new Date(finishedAt).toISOString(),
-      observedAt: new Date(finishedAt).toISOString(),
-      exitCode: result.status,
-      redactedLogRef: log.ref,
-    },
-    log,
-  };
 }
 
 function markdownCell(value: string): string {
@@ -234,7 +268,7 @@ export function renderVerificationReport(report: VerificationReport): string {
 }
 
 /** Independently run the reviewed local check registry on an exact, clean evaluated ref. */
-export function runIndependentVerification(request: IndependentVerificationRequest): IndependentVerificationResult {
+export async function runIndependentVerification(request: IndependentVerificationRequest): Promise<IndependentVerificationResult> {
   const validation = validateMissionManifest(request.manifestValue, request.policy);
   if (!validation.ok) return { ok: false, code: validation.code, message: validation.message };
   const mission = validation.mission;
@@ -246,6 +280,9 @@ export function runIndependentVerification(request: IndependentVerificationReque
     worktreePath = realpathSync(request.worktreePath);
   } catch {
     return { ok: false, code: "VERIFICATION_REPOSITORY_MISMATCH", message: "The approval repository or evaluated worktree could not be verified." };
+  }
+  if (isWithin(repositoryRoot, worktreePath)) {
+    return { ok: false, code: "VERIFICATION_SOURCE_CHECKOUT_REJECTED", message: "Independent verification requires a separate worktree outside the source checkout." };
   }
   if (!/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(request.reviewedRef)) {
     return { ok: false, code: "VERIFICATION_REF_INVALID", message: "The reviewed ref must be a full commit SHA." };
@@ -270,41 +307,84 @@ export function runIndependentVerification(request: IndependentVerificationReque
 
   const checks = resolveChecks(mission, request.policy);
   const startedAt = new Date().toISOString();
+  const acceptanceCriteria: VerificationAcceptanceCriterion[] = validation.task.acceptance.map(criterion => ({
+    criterionId: criterion.criterionId,
+    evidenceType: criterion.evidenceType as AcceptanceEvidenceType,
+  }));
   let changedPaths: string[];
   try {
     changedPaths = listWorktreeChangedPaths(worktreePath, mission.baseCommit, deadlineMs - Date.now());
   } catch {
     return { ok: false, code: deadlineMs <= Date.now() ? "VERIFICATION_TIMEOUT" : "VERIFICATION_DIFF_FAILED", message: "The evaluated ref diff could not be inspected." };
   }
-  const checkResults: VerificationCheckEvidence[] = [];
-  const redactedLogs: RedactedLogEvidence[] = [];
-  const failedIds = new Set<string>();
-  for (const expected of checks.expected) {
-    const key = `${expected.checkId}\0${expected.step}`;
-    const command = checks.commands.get(key);
-    const observedAt = new Date().toISOString();
-    if (!command) continue;
-    if (failedIds.has(expected.checkId) || deadlineMs <= Date.now()) {
-      checkResults.push({
-        runId: mission.runId,
-        baseCommit: mission.baseCommit,
-        evaluatedRef: request.reviewedRef,
-        checkId: expected.checkId,
-        step: expected.step,
-        commandDigest: expected.commandDigest,
-        status: "not-run",
-        startedAt: null,
-        finishedAt: null,
-        observedAt,
-        exitCode: null,
-        reason: failedIds.has(expected.checkId) ? "A prior step for this check failed." : "The verification deadline expired before this step started.",
-      });
-      continue;
+  let checkResults: VerificationCheckEvidence[] = [];
+  let redactedLogs: RedactedLogEvidence[] = [];
+  let verificationDeadlineMet = true;
+  if (checks.complete && checks.expected.length > 0) {
+    if (request.runtime.runtimeId !== mission.runtime) {
+      return { ok: false, code: "VERIFICATION_RUNTIME_MISMATCH", message: "The verification runtime does not match the validated mission." };
     }
-    const result = runCommand(command, mission, request.reviewedRef, worktreePath, deadlineMs - Date.now());
-    checkResults.push(result.result);
-    redactedLogs.push(result.log);
-    if (result.result.status === "failed") failedIds.add(expected.checkId);
+    const capabilityTimeoutMs = deadlineMs - Date.now();
+    if (capabilityTimeoutMs <= 0) {
+      verificationDeadlineMet = false;
+    } else {
+      const capabilityController = new AbortController();
+      const capabilityCall = await callBounded(
+        deadlineMs,
+        capabilityController,
+        () => request.runtime.capabilities(copyMission(mission), capabilityTimeoutMs, capabilityController.signal),
+      );
+      if (!capabilityCall.ok) {
+        return {
+          ok: false,
+          code: capabilityCall.indeterminate ? "VERIFICATION_RUNTIME_INDETERMINATE" : "VERIFICATION_RUNTIME_CAPABILITY_FAILED",
+          message: capabilityCall.indeterminate
+            ? "The verification runtime did not settle its capability probe after cancellation."
+            : "The verification runtime capability check failed before checks could run.",
+          ...(capabilityCall.indeterminate ? { indeterminate: true } : {}),
+        };
+      }
+      const capabilities: RuntimeCapabilities = capabilityCall.value;
+      if (!validCapabilities(capabilities, mission, capabilityTimeoutMs) || !capabilities.available ||
+          !capabilities.networkDenyEnforced || !capabilities.filesystemSandboxEnforced ||
+          !capabilities.supportsCancellation || capabilities.maximumWallSeconds < mission.budget.wallSeconds) {
+        return { ok: false, code: "VERIFICATION_RUNTIME_UNSAFE", message: "The verification runtime cannot prove network isolation, workspace containment, cancellation and budget enforcement for this mission." };
+      }
+      if (Date.now() >= deadlineMs) {
+        verificationDeadlineMet = false;
+      } else {
+        const checkController = new AbortController();
+        const checkStartedAt = Date.now();
+        const checkCall = await callBounded(
+          deadlineMs,
+          checkController,
+          () => request.runtime.runChecks(
+            copyMission(mission),
+            worktreePath,
+            [...checks.commands.values()].map(command => ({ ...command, argv: [...command.argv] })),
+            deadlineMs - Date.now(),
+            checkController.signal,
+          ),
+        );
+        if (!checkCall.ok && checkCall.indeterminate) {
+          return {
+            ok: false,
+            code: "VERIFICATION_RUNTIME_INDETERMINATE",
+            message: "The verification runtime did not acknowledge that the complete check process tree stopped; final evidence was not collected.",
+            indeterminate: true,
+          };
+        }
+        if (!checkCall.ok) {
+          verificationDeadlineMet = !checkCall.timedOut && Date.now() <= deadlineMs;
+        } else {
+          const runtimeEvidence = checkEvidenceFromRuntime(checkCall.value, mission, request.reviewedRef);
+          checkResults = runtimeEvidence.checks;
+          redactedLogs = runtimeEvidence.logs;
+          verificationDeadlineMet = Date.now() <= deadlineMs;
+        }
+        if (checkStartedAt >= deadlineMs) verificationDeadlineMet = false;
+      }
+    }
   }
   let scopeDiffVerified = true;
   try {
@@ -320,6 +400,7 @@ export function runIndependentVerification(request: IndependentVerificationReque
   }
   const testFirstEvidenceValid = verifyTestFirstEvidence(
     worktreePath,
+    mission.baseCommit,
     request.reviewedRef,
     mission.writePaths,
     request.testFirstEvidence,
@@ -342,7 +423,7 @@ export function runIndependentVerification(request: IndependentVerificationReque
     redactedLogs,
     changedPaths,
     writePaths: mission.writePaths,
-    acceptanceCriteria: request.acceptanceCriteria,
+    acceptanceCriteria,
     acceptanceEvidence: request.acceptanceEvidence,
     ...(request.testFirstEvidence ? { testFirstEvidence: request.testFirstEvidence } : {}),
     authorizedReviewers: [...request.policy.approvalContext.authorizedReviewers],
@@ -350,7 +431,7 @@ export function runIndependentVerification(request: IndependentVerificationReque
     evaluatedTreeClean,
     testFirstEvidenceValid,
     scopeDiffVerified,
-    verificationDeadlineMet: Date.now() <= deadlineMs,
+    verificationDeadlineMet: verificationDeadlineMet && Date.now() <= deadlineMs,
   });
   return report.readyForHumanReview
     ? { ok: true, report }

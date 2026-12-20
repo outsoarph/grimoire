@@ -112,6 +112,7 @@ export interface VerificationReport {
   checks: VerificationCheckEvidence[];
   redactedLogs: RedactedLogEvidence[];
   changedPaths: string[];
+  writePaths: string[];
   outOfScopePaths: string[];
   evaluatedTreeClean: boolean;
   scopeDiffVerified: boolean;
@@ -173,12 +174,18 @@ export function createVerificationReport(input: VerificationEvidenceInput): Veri
         (expected.commandDigest !== null && !DIGEST.test(expected.commandDigest))) {
       addBlocker(blockers, "CHECK_REGISTRY_INVALID", "A trusted check definition is malformed.", [expected.checkId, String(expected.step)]);
     }
+    if (expected.unavailableReason === "CHECK_EXECUTABLE_UNTRUSTED") {
+      addBlocker(blockers, "CHECK_EXECUTABLE_UNTRUSTED", "A reviewed check must name its executable by an absolute path.", [expected.checkId, String(expected.step)]);
+    }
   }
 
   const logsByRef = new Map<string, RedactedLogEvidence>();
   for (const log of input.redactedLogs) {
     if (logsByRef.has(log.ref)) {
-      addBlocker(blockers, "CHECK_LOG_DUPLICATE", "Log evidence references must be unique.", [log.ref]);
+      const existing = logsByRef.get(log.ref)!;
+      if (existing.content !== log.content || existing.redacted !== log.redacted) {
+        addBlocker(blockers, "CHECK_LOG_DUPLICATE", "A content-addressed log reference must identify one consistent log.", [log.ref]);
+      }
       continue;
     }
     logsByRef.set(log.ref, log);
@@ -300,7 +307,9 @@ export function createVerificationReport(input: VerificationEvidenceInput): Veri
           const logMatch = /^log:(sha256:[0-9a-f]{64})$/.exec(reference);
           const result = checkMatch ? checks.find(item => item.checkId === checkMatch[1] && item.step === Number(checkMatch[2])) : undefined;
           const logRef = logMatch?.[1];
-          if ((!result || result.status !== "passed") && (!logRef || !logsByRef.has(logRef))) {
+          const logFromPassingCheck = !!logRef && logsByRef.has(logRef) &&
+            checks.some(item => item.status === "passed" && item.redactedLogRef === logRef);
+          if ((!result || result.status !== "passed") && !logFromPassingCheck) {
             addBlocker(blockers, "ACCEPTANCE_EVIDENCE_REFERENCE_INVALID", "Automated acceptance evidence must reference a passing check or redacted log.", [criterion.criterionId, reference]);
           }
         } else if (typeof reference !== "string" || reference.length < 8 || !/^(?:manual:|review:|https:\/\/|sha256:|file:)/.test(reference)) {
@@ -350,7 +359,7 @@ export function createVerificationReport(input: VerificationEvidenceInput): Veri
     readyForHumanReview,
     humanAcceptance: { status: "pending", evaluatedRef: input.evaluatedRef },
     checks,
-    redactedLogs: [...input.redactedLogs],
+    redactedLogs: [...logsByRef.values()],
     writePaths: [...input.writePaths],
     changedPaths,
     outOfScopePaths,

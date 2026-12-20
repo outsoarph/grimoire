@@ -29,7 +29,7 @@ export type CheckResolution =
   | { ok: true; commands: RuntimeCheckCommand[] }
   | { ok: false; code: string; message: string };
 
-type BoundedCall<T> = { ok: true; value: T } | { ok: false; timedOut: boolean; indeterminate: boolean };
+export type BoundedCall<T> = { ok: true; value: T } | { ok: false; timedOut: boolean; indeterminate: boolean };
 type ScopeValidation =
   | { ok: true }
   | { ok: false; code: string; message: string; outOfScopePaths?: string[] };
@@ -77,7 +77,7 @@ function bindingMatches(left: unknown, right: RuntimeCapabilities["binding"]): b
     sameStrings(binding.checks, right.checks) && sameStrings(binding.remoteEffects, right.remoteEffects);
 }
 
-function validCapabilities(value: unknown, mission: MissionManifest, timeoutMs: number): value is RuntimeCapabilities {
+export function validCapabilities(value: unknown, mission: MissionManifest, timeoutMs: number): value is RuntimeCapabilities {
   if (typeof value !== "object" || value === null) return false;
   const capabilities = value as Partial<RuntimeCapabilities>;
   return capabilities.runtimeId === mission.runtime && typeof capabilities.available === "boolean" &&
@@ -183,7 +183,7 @@ async function settledAfterAbort<T>(operation: Promise<T>): Promise<boolean> {
 }
 
 /** Abort at the deadline, then allow a bounded termination acknowledgement. */
-async function callBounded<T>(deadlineMs: number, controller: AbortController, operation: () => Promise<T>): Promise<BoundedCall<T>> {
+export async function callBounded<T>(deadlineMs: number, controller: AbortController, operation: () => Promise<T>): Promise<BoundedCall<T>> {
   const remainingMs = deadlineMs - Date.now();
   if (remainingMs <= 0) {
     controller.abort();
