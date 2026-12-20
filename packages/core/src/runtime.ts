@@ -52,6 +52,9 @@ export interface RuntimeCheckReceipt {
   startedAt: string;
   finishedAt: string;
   exitCode: number | null;
+  /** Optional bounded output summaries for verification evidence. */
+  stdoutSummary?: string;
+  stderrSummary?: string;
 }
 
 export interface RuntimeReceipt {
