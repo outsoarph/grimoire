@@ -19,6 +19,7 @@ const FULL_SHA = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
 const RUN_ID = /^run-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const MAX_GIT_TIMEOUT_MS = 15_000;
 const MAX_TIMER_MS = 2_147_483_647;
+const CLEANUP_TIMEOUT_MS = 5_000;
 
 function git(repositoryRoot: string, args: readonly string[], deadlineMs: number): string {
   const remainingMs = deadlineMs - Date.now();
@@ -101,16 +102,32 @@ export function createLocalWorktree(
   if (!FULL_SHA.test(sourceHeadBefore)) throw new WorktreeError("The source checkout has an invalid HEAD.");
 
   git(repository, ["worktree", "add", "--detach", destination, baseCommit], deadlineMs);
-  const worktreeHead = git(destination, ["rev-parse", "HEAD"], deadlineMs);
-  const sourceHeadAfter = git(repository, ["rev-parse", "HEAD"], deadlineMs);
-  if (worktreeHead !== baseCommit || sourceHeadAfter !== sourceHeadBefore) {
-    try {
-      git(repository, ["worktree", "remove", "--force", destination], deadlineMs);
-    } catch {
-      // Preserve the primary verification failure. The path remains a disposable worktree.
+  try {
+    const worktreeHead = git(destination, ["rev-parse", "HEAD"], deadlineMs);
+    const sourceHeadAfter = git(repository, ["rev-parse", "HEAD"], deadlineMs);
+    if (worktreeHead !== baseCommit || sourceHeadAfter !== sourceHeadBefore) {
+      throw new WorktreeError("Worktree creation changed the source checkout or missed the approved base.");
     }
-    throw new WorktreeError("Worktree creation changed the source checkout or missed the approved base.");
+    return { path: resolve(destination), baseCommit, sourceHeadBefore };
+  } catch (error) {
+    try {
+      git(repository, ["worktree", "remove", "--force", destination], Date.now() + CLEANUP_TIMEOUT_MS);
+    } catch {
+      throw new WorktreeError("Worktree verification failed and cleanup could not be completed.");
+    }
+    if (error instanceof WorktreeError) throw error;
+    throw new WorktreeError("The created worktree could not be verified.");
   }
+}
 
-  return { path: resolve(destination), baseCommit, sourceHeadBefore };
+/** Read tracked and untracked worktree changes relative to the approved base. */
+export function listWorktreeChangedPaths(worktreePath: string, baseCommit: string, timeoutMs = MAX_GIT_TIMEOUT_MS): string[] {
+  if (!FULL_SHA.test(baseCommit)) throw new WorktreeError("The approved base must be a full commit SHA.");
+  if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > MAX_TIMER_MS) {
+    throw new WorktreeError("Diff inspection requires a positive bounded time budget.");
+  }
+  const deadlineMs = Date.now() + timeoutMs;
+  const tracked = git(worktreePath, ["diff", "--name-only", "--no-renames", "-z", baseCommit, "--"], deadlineMs);
+  const untracked = git(worktreePath, ["ls-files", "--others", "--exclude-standard", "-z"], deadlineMs);
+  return [...new Set([tracked, untracked].flatMap(output => output.split("\0")).filter(Boolean))].sort();
 }

@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { createScopeApproval, type ApprovalEvaluationContext } from "../../packages/core/src/approval.ts";
 import { createMissionManifest, validateMissionManifest, type MissionManifest, type MissionPolicyContext } from "../../packages/core/src/mission.ts";
-import type { RuntimeCapabilities } from "../../packages/core/src/runtime.ts";
+import type { RuntimeCapabilities, RuntimeCheckCommand, RuntimeCheckReceipt } from "../../packages/core/src/runtime.ts";
 import type { ChangeBundlePaths } from "../../packages/core/src/artifacts.ts";
 import { executeMission } from "../../packages/cli/src/mission-runner.ts";
 import { CodexRuntimeAdapter } from "../../packages/runtime-codex/src/adapter.ts";
@@ -14,7 +15,6 @@ import { FakeRuntimeAdapter } from "./fake-runtime.ts";
 
 const repositoryRoot = new URL("../../", import.meta.url).pathname;
 const validFixture = "fixtures/artifacts/valid";
-const definitions = new Map<string, unknown>([["unit", { argv: ["node", "--test"], timeoutSeconds: 30 }]]);
 
 interface Scenario {
   temp: string;
@@ -32,7 +32,7 @@ function git(repository: string, ...args: string[]): string {
   return execFileSync("git", ["-C", repository, ...args], { encoding: "utf8" }).trim();
 }
 
-function createScenario(runtime = "fake", budgetSeconds = 60): Scenario {
+function createScenario(runtime = "fake", budgetSeconds = 60, unitArgv = ["node", "-e", "process.exit(0)"]): Scenario {
   const temp = mkdtempSync(join(tmpdir(), "grimoire-mission-"));
   const repository = join(temp, "repository");
   mkdirSync(repository);
@@ -54,6 +54,10 @@ function createScenario(runtime = "fake", budgetSeconds = 60): Scenario {
   git(repository, "commit", "--quiet", "-m", "validated task bundle");
   const headCommit = git(repository, "rev-parse", "HEAD");
 
+  const definitions = new Map<string, unknown>([["unit", {
+    state: "executable",
+    steps: [{ argv: unitArgv, timeoutMs: 30_000 }],
+  }]]);
   const paths: ChangeBundlePaths = {
     change: "change.json",
     proposal: "proposal.md",
@@ -175,6 +179,22 @@ test("runtime capability binding is checked before any worktree is created", asy
   }
 });
 
+test("runtime capability binding covers context references and network policy", async () => {
+  const value = createScenario();
+  try {
+    for (const mismatchBindingField of ["contextRefs", "networkPolicy"] as const) {
+      const runtime = new FakeRuntimeAdapter({ mismatchBindingField });
+      const result = await executeMission(value.mission, value.policy, runtime, value.repository, value.worktreeRoot);
+      assert.equal(result.ok, false);
+      if (!result.ok) assert.equal(result.code, "RUNTIME_BINDING_INVALID");
+      assert.equal(runtime.starts, 0);
+      assert.equal(existsSync(join(value.worktreeRoot, value.mission.runId)), false);
+    }
+  } finally {
+    closeScenario(value);
+  }
+});
+
 test("runtime cannot mutate the validated mission base during capability probing", async () => {
   const value = createScenario();
   try {
@@ -186,6 +206,9 @@ test("runtime cannot mutate the validated mission base during capability probing
         return runtime.capabilities(mission, timeoutMs, signal);
       },
       start: runtime.start.bind(runtime),
+      runChecks(mission: MissionManifest, workspace: string, checks: readonly RuntimeCheckCommand[], timeoutMs: number, signal: AbortSignal): Promise<RuntimeCheckReceipt[]> {
+        return runtime.runChecks(mission, workspace, checks, timeoutMs, signal);
+      },
     };
     const result = await executeMission(value.mission, value.policy, mutatingRuntime, value.repository, value.worktreeRoot);
     assert.equal(result.ok, false);
@@ -193,6 +216,93 @@ test("runtime cannot mutate the validated mission base during capability probing
     assert.equal(value.mission.baseCommit, value.baseCommit);
     assert.equal(runtime.starts, 0);
     assert.equal(existsSync(join(value.worktreeRoot, value.mission.runId)), false);
+  } finally {
+    closeScenario(value);
+  }
+});
+
+test("runtime without enforced network denial is rejected before any worktree is created", async () => {
+  const value = createScenario();
+  try {
+    const runtime = new FakeRuntimeAdapter({ networkDenyEnforced: false });
+    const result = await executeMission(value.mission, value.policy, runtime, value.repository, value.worktreeRoot);
+    assert.equal(result.ok, false);
+    if (!result.ok) assert.equal(result.code, "RUNTIME_NETWORK_POLICY_UNENFORCED");
+    assert.equal(runtime.starts, 0);
+    assert.equal(existsSync(join(value.worktreeRoot, value.mission.runId)), false);
+  } finally {
+    closeScenario(value);
+  }
+});
+
+test("required trusted checks execute and a failed check blocks mission success", async () => {
+  const value = createScenario("fake", 60, ["node", "-e", "process.exit(1)"]);
+  try {
+    const result = await executeMission(value.mission, value.policy, new FakeRuntimeAdapter(), value.repository, value.worktreeRoot);
+    assert.equal(result.ok, false);
+    if (!result.ok) {
+      assert.equal(result.code, "CHECK_FAILED");
+      assert.equal(result.checks?.length, 1);
+      assert.equal(result.checks?.[0]?.status, "failed");
+      assert.equal(result.checks?.[0]?.exitCode, 1);
+    }
+  } finally {
+    closeScenario(value);
+  }
+});
+
+test("runtime cannot replace the approved check command after validation", async () => {
+  const value = createScenario("fake", 60, ["node", "-e", "process.exit(1)"]);
+  try {
+    const runtime = new FakeRuntimeAdapter();
+    const adapter = {
+      runtimeId: runtime.runtimeId,
+      capabilities: runtime.capabilities.bind(runtime),
+      start: runtime.start.bind(runtime),
+      runChecks(mission: MissionManifest, workspace: string, checks: readonly RuntimeCheckCommand[], timeoutMs: number, signal: AbortSignal): Promise<RuntimeCheckReceipt[]> {
+        const command = checks[0] as RuntimeCheckCommand;
+        command.argv = ["node", "-e", "process.exit(0)"];
+        command.commandDigest = "sha256:" + createHash("sha256")
+          .update(JSON.stringify([command.checkId, command.step, command.argv, command.timeoutMs]))
+          .digest("hex");
+        return runtime.runChecks(mission, workspace, checks, timeoutMs, signal);
+      },
+    };
+    const result = await executeMission(value.mission, value.policy, adapter, value.repository, value.worktreeRoot);
+    assert.equal(result.ok, false);
+    if (!result.ok) assert.equal(result.code, "CHECK_RECEIPT_INVALID");
+  } finally {
+    closeScenario(value);
+  }
+});
+
+test("worktree changes outside the approved write paths block mission success", async () => {
+  const value = createScenario();
+  try {
+    const runtime = new FakeRuntimeAdapter({ resultPath: "README.md" });
+    const result = await executeMission(value.mission, value.policy, runtime, value.repository, value.worktreeRoot);
+    assert.equal(result.ok, false);
+    if (!result.ok) {
+      assert.equal(result.code, "WORKTREE_SCOPE_VIOLATION");
+      assert.deepEqual(result.outOfScopePaths, ["README.md"]);
+    }
+  } finally {
+    closeScenario(value);
+  }
+});
+
+test("future runtime receipt timestamps are rejected", async () => {
+  const value = createScenario();
+  try {
+    const result = await executeMission(
+      value.mission,
+      value.policy,
+      new FakeRuntimeAdapter({ receiptTimeOffsetMs: 60_000 }),
+      value.repository,
+      value.worktreeRoot,
+    );
+    assert.equal(result.ok, false);
+    if (!result.ok) assert.equal(result.code, "RUNTIME_RECEIPT_INVALID");
   } finally {
     closeScenario(value);
   }
@@ -226,6 +336,8 @@ test("fake runtime writes in a detached worktree while the source checkout remai
     assert.equal(readFileSync(join(value.repository, "src/base.txt"), "utf8"), "base checkout\n");
     assert.equal(existsSync(join(value.repository, "src/first/fake-runtime-result.txt")), false);
     assert.equal(readFileSync(join(result.worktree.path, "src/first/fake-runtime-result.txt"), "utf8"), "fake runtime completed\n");
+    assert.equal(result.checks.length, 1);
+    assert.equal(result.checks[0]?.status, "passed");
     assert.equal(runtime.starts, 1);
   } finally {
     closeScenario(value);
@@ -248,18 +360,26 @@ test("runtime timeout aborts the fake runtime and preserves the isolated worktre
   const value = createScenario("fake", 2);
   try {
     const shortDeadline = new Date(value.policy.now! + 1_500).toISOString();
+    const runtime = new FakeRuntimeAdapter({ delayMs: 2_000, cancellationDelayMs: 30, writeAfterAbort: true });
     const result = await executeMission(
       { ...value.mission, deadline: shortDeadline },
       value.policy,
-      new FakeRuntimeAdapter({ delayMs: 2_000 }),
+      runtime,
       value.repository,
       value.worktreeRoot,
     );
+    const returnedAt = Date.now();
     assert.equal(result.ok, false);
     if (!result.ok) {
       assert.equal(result.code, "MISSION_TIMEOUT");
       assert.ok(result.worktree);
-      assert.equal(existsSync(join(result.worktree.path, "src/first/fake-runtime-result.txt")), false);
+      assert.ok(runtime.cancellationAcknowledgedAt);
+      assert.ok(runtime.lateWriteCompletedAt);
+      assert.ok(runtime.lateWriteCompletedAt <= returnedAt);
+      const completedContent = readFileSync(join(result.worktree.path, "src/first/fake-runtime-result.txt"), "utf8");
+      assert.equal(completedContent, "fake runtime wrote during cancellation\n");
+      await new Promise(resolve => setTimeout(resolve, 40));
+      assert.equal(readFileSync(join(result.worktree.path, "src/first/fake-runtime-result.txt"), "utf8"), completedContent);
     }
   } finally {
     closeScenario(value);

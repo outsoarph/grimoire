@@ -1,10 +1,46 @@
-import { createLocalWorktree, type LocalWorktree, WorktreeError } from "../../git/src/worktree.ts";
+import { createHash } from "node:crypto";
+import { matchesWriteScope } from "../../core/src/artifacts.ts";
 import { validateMissionManifest, type MissionManifest, type MissionPolicyContext, type MissionValidationResult } from "../../core/src/mission.ts";
-import { runtimeMissionBinding, type RuntimeAdapter, type RuntimeCapabilities, type RuntimeReceipt } from "../../core/src/runtime.ts";
+import {
+  runtimeMissionBinding,
+  type RuntimeAdapter,
+  type RuntimeCapabilities,
+  type RuntimeCheckCommand,
+  type RuntimeCheckReceipt,
+  type RuntimeReceipt,
+} from "../../core/src/runtime.ts";
+import { createLocalWorktree, listWorktreeChangedPaths, type LocalWorktree, WorktreeError } from "../../git/src/worktree.ts";
 
 export type MissionRunResult =
-  | { ok: true; mission: MissionManifest; worktree: LocalWorktree; receipt: RuntimeReceipt }
-  | { ok: false; code: string; message: string; worktree?: LocalWorktree; validation?: MissionValidationResult };
+  | { ok: true; mission: MissionManifest; worktree: LocalWorktree; receipt: RuntimeReceipt; checks: RuntimeCheckReceipt[] }
+  | {
+      ok: false;
+      code: string;
+      message: string;
+      worktree?: LocalWorktree;
+      validation?: MissionValidationResult;
+      checks?: RuntimeCheckReceipt[];
+      outOfScopePaths?: string[];
+    };
+
+type CheckResolution =
+  | { ok: true; commands: RuntimeCheckCommand[] }
+  | { ok: false; code: string; message: string };
+
+type BoundedCall<T> = { ok: true; value: T } | { ok: false; timedOut: boolean };
+type ScopeValidation =
+  | { ok: true }
+  | { ok: false; code: string; message: string; outOfScopePaths?: string[] };
+
+const MAX_TIMER_MS = 2_147_483_647;
+
+function checkCommandDigest(checkId: string, step: number, argv: readonly string[], timeoutMs: number): string {
+  return "sha256:" + createHash("sha256").update(JSON.stringify([checkId, step, argv, timeoutMs])).digest("hex");
+}
+
+function copyCheckCommands(commands: readonly RuntimeCheckCommand[]): RuntimeCheckCommand[] {
+  return commands.map(command => ({ ...command, argv: [...command.argv] }));
+}
 
 function copyMission(mission: MissionManifest): MissionManifest {
   return {
@@ -17,17 +53,25 @@ function copyMission(mission: MissionManifest): MissionManifest {
   };
 }
 
+function sameStrings(left: readonly string[], right: readonly string[]): boolean {
+  return left.length === right.length && left.every((value, index) => value === right[index]);
+}
+
 function bindingMatches(left: unknown, right: RuntimeCapabilities["binding"]): boolean {
   if (typeof left !== "object" || left === null) return false;
   const binding = left as Partial<RuntimeCapabilities["binding"]>;
-  if (!Array.isArray(binding.writePaths) || !Array.isArray(binding.checks) ||
+  if (!Array.isArray(binding.contextRefs) || !Array.isArray(binding.writePaths) ||
+      !Array.isArray(binding.checks) || !Array.isArray(binding.remoteEffects) ||
       typeof binding.budget !== "object" || binding.budget === null) return false;
-  return binding.runId === right.runId && binding.changeId === right.changeId && binding.taskId === right.taskId &&
-    binding.revision === right.revision && binding.approvalDigest === right.approvalDigest && binding.baseCommit === right.baseCommit &&
-    binding.deadline === right.deadline && binding.timeoutMs === right.timeoutMs &&
-    binding.budget.wallSeconds === right.budget.wallSeconds && binding.budget.maxReportedTokens === right.budget.maxReportedTokens &&
-    binding.writePaths.length === right.writePaths.length && binding.writePaths.every((value, index) => value === right.writePaths[index]) &&
-    binding.checks.length === right.checks.length && binding.checks.every((value, index) => value === right.checks[index]);
+  return binding.runId === right.runId && binding.repoId === right.repoId && binding.runtime === right.runtime &&
+    binding.changeId === right.changeId && binding.taskId === right.taskId && binding.revision === right.revision &&
+    binding.approvalDigest === right.approvalDigest && binding.baseCommit === right.baseCommit &&
+    binding.deadline === right.deadline && binding.maxAttempts === right.maxAttempts &&
+    binding.networkPolicy === right.networkPolicy && binding.timeoutMs === right.timeoutMs &&
+    binding.budget.wallSeconds === right.budget.wallSeconds &&
+    binding.budget.maxReportedTokens === right.budget.maxReportedTokens &&
+    sameStrings(binding.contextRefs, right.contextRefs) && sameStrings(binding.writePaths, right.writePaths) &&
+    sameStrings(binding.checks, right.checks) && sameStrings(binding.remoteEffects, right.remoteEffects);
 }
 
 function validCapabilities(value: unknown, mission: MissionManifest, timeoutMs: number): value is RuntimeCapabilities {
@@ -35,24 +79,161 @@ function validCapabilities(value: unknown, mission: MissionManifest, timeoutMs: 
   const capabilities = value as Partial<RuntimeCapabilities>;
   return capabilities.runtimeId === mission.runtime && typeof capabilities.available === "boolean" &&
     Number.isSafeInteger(capabilities.maximumWallSeconds) && (capabilities.maximumWallSeconds as number) >= 0 &&
-    typeof capabilities.supportsCancellation === "boolean" &&
+    typeof capabilities.supportsCancellation === "boolean" && typeof capabilities.networkDenyEnforced === "boolean" &&
     (capabilities.reason === undefined || typeof capabilities.reason === "string") &&
     bindingMatches(capabilities.binding, runtimeMissionBinding(mission, timeoutMs));
 }
 
-function validReceipt(value: RuntimeReceipt, mission: MissionManifest, timeoutMs: number): boolean {
-  if (!value || value.runId !== mission.runId ||
-      !["completed", "failed", "cancelled"].includes(value.status) ||
-      typeof value.startedAt !== "string" || typeof value.finishedAt !== "string" ||
-      (value.exitCode !== null && !Number.isInteger(value.exitCode)) ||
-      (value.processId !== null && (!Number.isSafeInteger(value.processId) || value.processId < 1)) ||
-      typeof value.stdoutSummary !== "string" || typeof value.stderrSummary !== "string") return false;
-  const started = Date.parse(value.startedAt);
-  const finished = Date.parse(value.finishedAt);
-  return Number.isFinite(started) && Number.isFinite(finished) && finished >= started && finished - started <= timeoutMs;
+function resolveCheckCommands(mission: MissionManifest, policy: MissionPolicyContext): CheckResolution {
+  const commands: RuntimeCheckCommand[] = [];
+  const definitions = policy.approvalContext.trustedCheckDefinitions;
+  for (const checkId of mission.checks) {
+    const rawDefinition = definitions.get(checkId);
+    if (typeof rawDefinition !== "object" || rawDefinition === null || Array.isArray(rawDefinition)) {
+      return { ok: false, code: "MISSION_CHECK_UNAVAILABLE", message: `No trusted executable definition is available for ${checkId}.` };
+    }
+    const definition = rawDefinition as { state?: unknown; steps?: unknown };
+    if (definition.state !== "executable" || !Array.isArray(definition.steps) || definition.steps.length === 0) {
+      return { ok: false, code: "MISSION_CHECK_UNAVAILABLE", message: `Required check ${checkId} is not executable.` };
+    }
+    for (const [index, rawStep] of definition.steps.entries()) {
+      if (typeof rawStep !== "object" || rawStep === null || Array.isArray(rawStep)) {
+        return { ok: false, code: "MISSION_CHECK_INVALID", message: `The trusted definition for ${checkId} has an invalid step.` };
+      }
+      const step = rawStep as { argv?: unknown; timeoutMs?: unknown };
+      if (!Array.isArray(step.argv) || step.argv.length === 0 ||
+          step.argv.some(argument => typeof argument !== "string" || argument.includes("\0")) ||
+          typeof step.argv[0] !== "string" || step.argv[0].length === 0 ||
+          !Number.isSafeInteger(step.timeoutMs) || (step.timeoutMs as number) < 1 || (step.timeoutMs as number) > MAX_TIMER_MS) {
+        return { ok: false, code: "MISSION_CHECK_INVALID", message: `The trusted definition for ${checkId} has an invalid argv or timeout.` };
+      }
+      const argv = [...step.argv] as string[];
+      const timeoutMs = step.timeoutMs as number;
+      commands.push({ checkId, step: index + 1, argv, timeoutMs, commandDigest: checkCommandDigest(checkId, index + 1, argv, timeoutMs) });
+    }
+  }
+  return { ok: true, commands };
 }
 
-/** Validate approval and runtime capability before creating an isolated local worktree. */
+function validReceipt(
+  value: unknown,
+  mission: MissionManifest,
+  timeoutMs: number,
+  invocationStartedAt: number,
+  deadlineMs: number,
+  observedAt: number,
+): value is RuntimeReceipt {
+  if (typeof value !== "object" || value === null) return false;
+  const receipt = value as Partial<RuntimeReceipt>;
+  if (receipt.runId !== mission.runId || !["completed", "failed", "cancelled"].includes(receipt.status as string) ||
+      typeof receipt.startedAt !== "string" || typeof receipt.finishedAt !== "string" ||
+      (receipt.exitCode !== null && !Number.isInteger(receipt.exitCode)) ||
+      (receipt.processId !== null && (!Number.isSafeInteger(receipt.processId) || (receipt.processId as number) < 1)) ||
+      typeof receipt.stdoutSummary !== "string" || typeof receipt.stderrSummary !== "string") return false;
+  const started = Date.parse(receipt.startedAt);
+  const finished = Date.parse(receipt.finishedAt);
+  return Number.isFinite(started) && Number.isFinite(finished) && started >= invocationStartedAt &&
+    finished >= started && finished - started <= timeoutMs && finished <= deadlineMs && finished <= observedAt;
+}
+
+function validCheckReceipts(
+  value: unknown,
+  mission: MissionManifest,
+  commands: readonly RuntimeCheckCommand[],
+  invocationStartedAt: number,
+  deadlineMs: number,
+  observedAt: number,
+): value is RuntimeCheckReceipt[] {
+  if (!Array.isArray(value) || value.length !== commands.length) return false;
+  return value.every((rawReceipt, index) => {
+    if (typeof rawReceipt !== "object" || rawReceipt === null) return false;
+    const receipt = rawReceipt as Partial<RuntimeCheckReceipt>;
+    const command = commands[index]!;
+    if (receipt.runId !== mission.runId || receipt.baseCommit !== mission.baseCommit ||
+        receipt.checkId !== command.checkId || receipt.step !== command.step ||
+        receipt.commandDigest !== command.commandDigest ||
+        !["passed", "failed", "not-run"].includes(receipt.status as string) ||
+        typeof receipt.startedAt !== "string" || typeof receipt.finishedAt !== "string" ||
+        (receipt.exitCode !== null && !Number.isInteger(receipt.exitCode))) return false;
+    const started = Date.parse(receipt.startedAt);
+    const finished = Date.parse(receipt.finishedAt);
+    return Number.isFinite(started) && Number.isFinite(finished) && started >= invocationStartedAt && finished >= started &&
+      finished - started <= command.timeoutMs && finished <= deadlineMs && finished <= observedAt &&
+      (receipt.status !== "passed" || receipt.exitCode === 0) &&
+      (receipt.status !== "not-run" || receipt.exitCode === null);
+  });
+}
+
+/** Abort the adapter at the deadline and wait for its termination acknowledgement before returning. */
+async function callBounded<T>(deadlineMs: number, controller: AbortController, operation: () => Promise<T>): Promise<BoundedCall<T>> {
+  const remainingMs = deadlineMs - Date.now();
+  if (remainingMs <= 0) {
+    controller.abort();
+    return { ok: false, timedOut: true };
+  }
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let timedOut = false;
+  const operationPromise = Promise.resolve().then(() => {
+    if (deadlineMs <= Date.now()) {
+      controller.abort();
+      throw new Error("MISSION_TIMEOUT");
+    }
+    return operation();
+  });
+  const timeout = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+      reject(new Error("MISSION_TIMEOUT"));
+    }, remainingMs);
+  });
+  try {
+    const value = await Promise.race([operationPromise, timeout]);
+    if (Date.now() >= deadlineMs) {
+      controller.abort();
+      await operationPromise.then(() => undefined, () => undefined);
+      return { ok: false, timedOut: true };
+    }
+    return { ok: true, value };
+  } catch {
+    const deadlineReached = timedOut || Date.now() >= deadlineMs;
+    if (deadlineReached) {
+      if (!controller.signal.aborted) controller.abort();
+      await operationPromise.then(() => undefined, () => undefined);
+    }
+    return { ok: false, timedOut: deadlineReached };
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
+}
+
+function validateWorktreeScope(worktree: LocalWorktree, mission: MissionManifest, deadlineMs: number): ScopeValidation {
+  const remainingMs = deadlineMs - Date.now();
+  if (remainingMs <= 0) return { ok: false, code: "MISSION_TIMEOUT", message: "The mission deadline expired during scope verification." };
+  let changedPaths: string[];
+  try {
+    changedPaths = listWorktreeChangedPaths(worktree.path, mission.baseCommit, remainingMs);
+  } catch (error) {
+    const timedOut = deadlineMs <= Date.now();
+    return {
+      ok: false,
+      code: timedOut ? "MISSION_TIMEOUT" : "WORKTREE_DIFF_FAILED",
+      message: timedOut ? "The mission deadline expired during worktree diff verification." :
+        error instanceof WorktreeError ? error.message : "The worktree diff could not be verified.",
+    };
+  }
+  const outOfScopePaths = changedPaths.filter(path => !matchesWriteScope(path, mission.writePaths));
+  return outOfScopePaths.length === 0
+    ? { ok: true }
+    : {
+        ok: false,
+        code: "WORKTREE_SCOPE_VIOLATION",
+        message: "The runtime changed files outside the approved task write paths.",
+        outOfScopePaths,
+      };
+}
+
+/** Validate approval and runtime capabilities before creating a worktree, then verify execution evidence. */
 export async function executeMission(
   manifestValue: unknown,
   policy: MissionPolicyContext,
@@ -62,7 +243,6 @@ export async function executeMission(
 ): Promise<MissionRunResult> {
   const validation = validateMissionManifest(manifestValue, policy);
   if (!validation.ok) return { ok: false, code: validation.code, message: validation.message, validation };
-  // Keep the approved snapshot private from both the caller and the runtime adapter.
   const mission = copyMission(validation.mission);
   const executionDeadlineMs = Math.min(
     Date.parse(mission.deadline),
@@ -71,6 +251,9 @@ export async function executeMission(
   if (runtime.runtimeId !== mission.runtime) {
     return { ok: false, code: "RUNTIME_MISMATCH", message: "The runtime adapter does not match the mission runtime." };
   }
+  const checkResolution = resolveCheckCommands(mission, policy);
+  if (!checkResolution.ok) return { ok: false, code: checkResolution.code, message: checkResolution.message };
+  const checkCommands = checkResolution.commands;
 
   let capabilities: RuntimeCapabilities;
   const capabilityController = new AbortController();
@@ -109,7 +292,7 @@ export async function executeMission(
     return { ok: false, code: "MISSION_TIMEOUT", message: "The mission deadline expired during runtime capability checks; no worktree or run was created." };
   }
   if (!validCapabilities(capabilities, mission, capabilityTimeoutMs)) {
-    return { ok: false, code: "RUNTIME_BINDING_INVALID", message: "The runtime capability response did not bind the exact mission scope and budget." };
+    return { ok: false, code: "RUNTIME_BINDING_INVALID", message: "The runtime capability response did not bind the complete mission authority and budget." };
   }
   if (!capabilities.available) {
     return {
@@ -118,8 +301,11 @@ export async function executeMission(
       message: capabilities.reason || "The configured runtime is unavailable; no worktree or run was created.",
     };
   }
+  if (!capabilities.networkDenyEnforced) {
+    return { ok: false, code: "RUNTIME_NETWORK_POLICY_UNENFORCED", message: "The runtime cannot enforce the mission's deny-by-default network policy." };
+  }
   if (!capabilities.supportsCancellation || capabilities.maximumWallSeconds < mission.budget.wallSeconds) {
-    return { ok: false, code: "RUNTIME_BOUNDS_UNSUPPORTED", message: "The runtime cannot enforce the mission timeout and wall-time budget." };
+    return { ok: false, code: "RUNTIME_BOUNDS_UNSUPPORTED", message: "The runtime cannot enforce cancellation and the mission wall-time budget." };
   }
   if (executionDeadlineMs <= Date.now()) {
     return { ok: false, code: "MISSION_TIMEOUT", message: "The mission deadline expired during runtime capability checks; no worktree or run was created." };
@@ -143,43 +329,69 @@ export async function executeMission(
     };
   }
 
-  const remainingMs = executionDeadlineMs - Date.now();
-  if (remainingMs <= 0) {
-    return { ok: false, code: "MISSION_TIMEOUT", message: "The mission deadline expired before the runtime started.", worktree };
-  }
-
   const controller = new AbortController();
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  let timeoutHit = false;
-  try {
-    const timeout = new Promise<never>((_resolve, reject) => {
-      timer = setTimeout(() => {
-        timeoutHit = true;
-        controller.abort();
-        reject(new Error("MISSION_TIMEOUT"));
-      }, remainingMs);
-    });
-    const receipt = await Promise.race([
-      runtime.start(copyMission(mission), worktree.path, remainingMs, controller.signal),
-      timeout,
-    ]);
-    if (!validReceipt(receipt, mission, remainingMs)) {
-      return { ok: false, code: "RUNTIME_RECEIPT_INVALID", message: "The runtime returned a receipt with mismatched or out-of-budget metadata.", worktree };
-    }
-    if (receipt.status !== "completed" || receipt.exitCode !== 0) {
-      return { ok: false, code: "RUNTIME_FAILED", message: "The bounded runtime did not complete successfully.", worktree };
-    }
-    return { ok: true, mission, worktree, receipt };
-  } catch (error) {
-    const timedOut = timeoutHit || (error instanceof Error && error.message === "MISSION_TIMEOUT");
-    if (!controller.signal.aborted) controller.abort();
+  const runtimeStartedAt = Date.now();
+  const runtimeCall = await callBounded(
+    executionDeadlineMs,
+    controller,
+    () => runtime.start(copyMission(mission), worktree.path, executionDeadlineMs - Date.now(), controller.signal),
+  );
+  if (!runtimeCall.ok) {
     return {
       ok: false,
-      code: timedOut ? "MISSION_TIMEOUT" : "RUNTIME_FAILED",
-      message: timedOut ? "The runtime exceeded the mission timeout and received a cancellation signal." : "The runtime failed; its isolated worktree was preserved for review.",
+      code: runtimeCall.timedOut ? "MISSION_TIMEOUT" : "RUNTIME_FAILED",
+      message: runtimeCall.timedOut
+        ? "The runtime exceeded the mission deadline and acknowledged cancellation before return."
+        : "The runtime failed; its isolated worktree was preserved for review.",
       worktree,
     };
-  } finally {
-    if (timer !== undefined) clearTimeout(timer);
   }
+  const observedAt = Date.now();
+  const receipt = runtimeCall.value;
+  const remainingRuntimeMs = executionDeadlineMs - runtimeStartedAt;
+  if (!validReceipt(receipt, mission, remainingRuntimeMs, runtimeStartedAt, executionDeadlineMs, observedAt)) {
+    return { ok: false, code: "RUNTIME_RECEIPT_INVALID", message: "The runtime returned mismatched or out-of-window receipt metadata.", worktree };
+  }
+  if (receipt.status !== "completed" || receipt.exitCode !== 0) {
+    return { ok: false, code: "RUNTIME_FAILED", message: "The bounded runtime did not complete successfully.", worktree };
+  }
+
+  const runtimeScope = validateWorktreeScope(worktree, mission, executionDeadlineMs);
+  if (!runtimeScope.ok) return { ...runtimeScope, ok: false, worktree };
+
+  const checkController = new AbortController();
+  const checksStartedAt = Date.now();
+  const checksCall = await callBounded(
+    executionDeadlineMs,
+    checkController,
+    () => runtime.runChecks(copyMission(mission), worktree.path, copyCheckCommands(checkCommands), executionDeadlineMs - Date.now(), checkController.signal),
+  );
+  if (!checksCall.ok) {
+    return {
+      ok: false,
+      code: checksCall.timedOut ? "MISSION_TIMEOUT" : "CHECK_EXECUTION_FAILED",
+      message: checksCall.timedOut
+        ? "The mission deadline expired while required checks were being stopped."
+        : "The runtime failed while executing the trusted required checks.",
+      worktree,
+    };
+  }
+  const checksObservedAt = Date.now();
+  const checks = checksCall.value;
+  if (!validCheckReceipts(checks, mission, checkCommands, checksStartedAt, executionDeadlineMs, checksObservedAt)) {
+    return { ok: false, code: "CHECK_RECEIPT_INVALID", message: "The runtime returned missing or out-of-window check evidence.", worktree };
+  }
+  if (checks.some(check => check.status !== "passed" || check.exitCode !== 0)) {
+    return { ok: false, code: "CHECK_FAILED", message: "One or more required checks failed or were not run.", worktree, checks };
+  }
+
+  const checksScope = validateWorktreeScope(worktree, mission, executionDeadlineMs);
+  if (!checksScope.ok) return { ...checksScope, ok: false, worktree, checks };
+  if (Date.now() >= executionDeadlineMs) {
+    return { ok: false, code: "MISSION_TIMEOUT", message: "The mission deadline expired before verification completed.", worktree, checks };
+  }
+  if (checksStartedAt >= executionDeadlineMs) {
+    return { ok: false, code: "MISSION_TIMEOUT", message: "The mission deadline expired before required checks started.", worktree, checks };
+  }
+  return { ok: true, mission, worktree, receipt, checks };
 }
