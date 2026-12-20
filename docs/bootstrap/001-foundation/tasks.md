@@ -1,6 +1,6 @@
 # Generated task review view
 
-Change: `chg-0bc4519c-198d-4cc9-b12d-fc49db98dbe5` · Revision 4
+Change: `chg-0bc4519c-198d-4cc9-b12d-fc49db98dbe5` · Revision 5
 
 > Derived from tasks.json. This view is not approval or execution authority; readiness is derived from validated scope, policy, approved refs and prerequisite evidence.
 
@@ -62,13 +62,14 @@ Deliver composable grim-prefixed skill templates and installation/update manifes
 - Requirements: REQ-CLI-003, REQ-KNOW-002, REQ-KNOW-003, REQ-CORE-003
 - Dependencies: T003
 - Risk: medium
-- Write scope: `skills/**`, `templates/**`, `packages/cli/**`, `packages/core/**`, `tests/skills/**`, `fixtures/skills/**`
+- Write scope: `skills/**`, `templates/**`, `packages/cli/**`, `packages/core/**`, `package.json`, `package-lock.json`, `docs/04-command-registry.md`, `docs/bootstrap/001-foundation/check-contract.md`, `scripts/bootstrap/check-registry.ts`, `tests/skills/**`, `tests/bootstrap/check-registry.test.ts`, `fixtures/skills/**`
 - Checks: unit, contract
 
 Acceptance:
 - T004-AC-01: Skill install detects collisions and preserves unrelated files. (automated)
 - T004-AC-02: Greenfield and brownfield sample draft follows documented contracts and labels evidence gaps. (automated)
 - T004-AC-03: Version/hash manifest supports safe upgrade, backup/refusal of collisions, and preserves all non-owned skills. (automated)
+- T004-AC-04: The grim-install-skills command and bundled skill templates are registered in the package and public command registry; unit check runs the installer regression suite and CLI behavior matches the documented contract. (automated)
 
 ## T005 — Gate a mission with approved scope
 

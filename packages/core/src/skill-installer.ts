@@ -26,6 +26,10 @@ export interface SkillInstallResult {
   diagnostics: SkillInstallDiagnostic[];
 }
 
+export interface SkillInstallWritePort {
+  atomicWrite(path: string, bytes: Buffer, exclusive: boolean): void;
+}
+
 interface SkillSource {
   name: string;
   bytes: Buffer;
@@ -52,9 +56,12 @@ interface PlannedWrite {
 }
 
 class SkillInstallError extends Error {
-  constructor(readonly code: string, message: string) {
+  readonly code: string;
+
+  constructor(code: string, message: string) {
     super(message);
     this.name = "SkillInstallError";
+    this.code = code;
   }
 }
 
@@ -192,6 +199,8 @@ function atomicWrite(path: string, bytes: Buffer, exclusive: boolean): void {
   }
 }
 
+const FILE_WRITE_PORT: SkillInstallWritePort = { atomicWrite };
+
 function rollback(applied: PlannedWrite[], createdDirectories: string[]): void {
   for (const item of [...applied].reverse()) {
     try {
@@ -217,6 +226,7 @@ export function installSkills(
   packageVersion: string,
   target = DEFAULT_TARGET,
   dryRun = false,
+  writePort: SkillInstallWritePort = FILE_WRITE_PORT,
 ): SkillInstallResult {
   try {
     if (!packageVersion.trim()) fail("SKILL_SOURCE_INVALID", "The Grimoire package version is unavailable.");
@@ -328,7 +338,7 @@ export function installSkills(
         if (item.previous !== null && (!current || current.isSymbolicLink() || !current.isFile() || !readFileSync(item.path).equals(item.previous))) {
           fail("SKILL_LOCAL_EDIT", "A managed destination changed during installation; no files were overwritten.");
         }
-        atomicWrite(item.path, item.bytes, item.previous === null);
+        writePort.atomicWrite(item.path, item.bytes, item.previous === null);
         applied.push(item);
       }
     } catch (error) {

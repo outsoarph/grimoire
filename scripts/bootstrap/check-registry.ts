@@ -4,7 +4,10 @@ type Check = Readonly<
   { state: "executable"; steps: readonly Step[] } |
   { state: "manual" | "unavailable"; reason: string }
 >;
-const unit: Step = { argv: ["--test", "tests/bootstrap/bootstrap-validator.test.ts", "tests/bootstrap/check-registry.test.ts"], timeoutMs: 30_000 };
+const unit: Step = {
+  argv: ["--test", "tests/bootstrap/bootstrap-validator.test.ts", "tests/bootstrap/check-registry.test.ts", "tests/skills/skill-installer.test.ts"],
+  timeoutMs: 30_000,
+};
 const contract: Step = { argv: ["--test", "tests/bootstrap/bootstrap-contract.test.ts"], timeoutMs: 30_000 };
 const baseline: Step = { argv: ["scripts/bootstrap/grim-validate-bootstrap.ts"], timeoutMs: 30_000 };
 

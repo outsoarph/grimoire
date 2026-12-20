@@ -3,8 +3,8 @@
   "purpose": "grimoire:bootstrap-review:v1",
   "baseCommit": "3874d70c9b23817731079027d122b88bf13a7f17",
   "changeId": "chg-0bc4519c-198d-4cc9-b12d-fc49db98dbe5",
-  "revision": 4,
-  "digest": "sha256:04c81341072f524c0eb2a1ffd07cac305261413c34f41b9cc855fa5800d0ddec",
+  "revision": 5,
+  "digest": "sha256:48a157a9678fc71218badee15e5e776c0b221931181b85cf4e16bcac7b449f17",
   "paths": [
     {
       "path": "CONSTITUTION.md",
@@ -20,7 +20,7 @@
     },
     {
       "path": "docs/04-command-registry.md",
-      "sha256": "ead1533c6409c8373b887d714a082915183773a6e39a2e815b6dcf6fa4e45e4b"
+      "sha256": "17d6db8148ef6561f484e04e742e6270ea7971d03b46fe8a7ec62396a0635194"
     },
     {
       "path": "docs/05-workflows.md",
@@ -40,11 +40,11 @@
     },
     {
       "path": "docs/bootstrap/001-foundation/change.json",
-      "sha256": "205cfc2bfd5761a9db8f23336ca7ed54b823286345378294202ed7dd2f703e5c"
+      "sha256": "c3a6a22469202cc4f7a1c89895d30aa71d0cebe2ca96cc0dfa80726e927edefa"
     },
     {
       "path": "docs/bootstrap/001-foundation/check-contract.md",
-      "sha256": "04465c125800bdfa44819059d69c388981c7bd6d1ece9adb8c2f1c37fed709d4"
+      "sha256": "11ac23e3c078b1ef50392c5d95f3c895146960582cbc9c48e0317329c56195f8"
     },
     {
       "path": "docs/bootstrap/001-foundation/design.md",
@@ -56,7 +56,7 @@
     },
     {
       "path": "docs/bootstrap/001-foundation/proposal.md",
-      "sha256": "11538f88ca971eca066dee2265f84f7fa204b53f926ef9789785e2883baa2eea"
+      "sha256": "f47d8c33fcf9b26ab5ae1e958a63a2dcb8b1a7e04c9c367a4c5d085654068940"
     },
     {
       "path": "docs/bootstrap/001-foundation/specs/cli/delta.md",
@@ -92,7 +92,7 @@
     },
     {
       "path": "docs/bootstrap/001-foundation/tasks.json",
-      "sha256": "0e62829c08b178dfbc60824441100642b69b8c1b01e39377a9971f3c028b0df1"
+      "sha256": "dc26c9a874f36187f648ee36cc235b20a1183bfdbcf5ab70c95e15797d1eda42"
     },
     {
       "path": "docs/decisions/ADR-0001-baseline.md",
