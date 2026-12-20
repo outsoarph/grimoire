@@ -5,14 +5,18 @@ import { configInspectionExitCode, inspectConfig, type Diagnostic, type ProjectC
 import { initializeProject } from "../../core/src/init.ts";
 import { ProjectPathError, resolveProjectRoot } from "../../core/src/project-root.ts";
 import { installSkills } from "../../core/src/skill-installer.ts";
+import { executeArchiveCommand } from "./archive-command.ts";
 
-type Command = "grim-init" | "grim-status" | "grim-doctor" | "grim-install-skills";
+type Command = "grim-init" | "grim-status" | "grim-doctor" | "grim-install-skills" | "grim-archive";
 interface Options {
   repo?: string;
   target?: string;
+  request?: string;
   mode?: ProjectMode;
   json: boolean;
   dryRun: boolean;
+  apply: boolean;
+  confirmLocalAcceptance: boolean;
   help: boolean;
 }
 interface Envelope {
@@ -34,13 +38,17 @@ const USAGE: Record<Command, string> = {
   "grim-status": "Usage: grim-status [--repo <path>] [--json]",
   "grim-doctor": "Usage: grim-doctor [--repo <path>] [--json]",
   "grim-install-skills": "Usage: grim-install-skills [--repo <path>] [--target <relative-path>] [--dry-run] [--json]",
+  "grim-archive": "Usage: grim-archive --request <json-path> [--repo <path>] [--dry-run|--apply] --confirm-local-acceptance [--json]\nRequest JSON fields: schemaVersion, paths, acceptanceRecord, verificationReports, archiveDirectory, specTargets. The request is data-only and can live outside the repository. Local acceptance is limited to the current OS reviewer; protected team approval needs a provider adapter.",
 };
 
 function parseOptions(command: Command, args: string[]): Options {
-  const options: Options = { json: false, dryRun: false, help: false };
+  const options: Options = { json: false, dryRun: false, apply: false, confirmLocalAcceptance: false, help: false };
   let repoSeen = false;
   let modeSeen = false;
   let targetSeen = false;
+  let requestSeen = false;
+  let applySeen = false;
+  let dryRunSeen = false;
 
   for (let index = 0; index < args.length; index += 1) {
     const argument = args[index];
@@ -76,11 +84,30 @@ function parseOptions(command: Command, args: string[]): Options {
       options.target = value;
       targetSeen = true;
       index += 1;
+    } else if (argument === "--request") {
+      if (command !== "grim-archive") throw new UsageError("--request is supported only by grim-archive.");
+      if (requestSeen) throw new UsageError("--request may be supplied only once.");
+      const value = args[index + 1];
+      if (!value || value.startsWith("--")) throw new UsageError("--request requires a JSON file path.");
+      options.request = value;
+      requestSeen = true;
+      index += 1;
+    } else if (argument === "--apply") {
+      if (command !== "grim-archive") throw new UsageError("--apply is supported only by grim-archive.");
+      if (applySeen) throw new UsageError("--apply may be supplied only once.");
+      options.apply = true;
+      applySeen = true;
     } else if (argument === "--dry-run") {
-      if (command !== "grim-init" && command !== "grim-install-skills") {
-        throw new UsageError("--dry-run is supported only by grim-init and grim-install-skills.");
+      if (command !== "grim-init" && command !== "grim-install-skills" && command !== "grim-archive") {
+        throw new UsageError("--dry-run is supported only by grim-init, grim-install-skills, and grim-archive.");
       }
+      if (dryRunSeen) throw new UsageError("--dry-run may be supplied only once.");
       options.dryRun = true;
+      dryRunSeen = true;
+    } else if (argument === "--confirm-local-acceptance") {
+      if (command !== "grim-archive") throw new UsageError("--confirm-local-acceptance is supported only by grim-archive.");
+      if (options.confirmLocalAcceptance) throw new UsageError("--confirm-local-acceptance may be supplied only once.");
+      options.confirmLocalAcceptance = true;
     } else {
       throw new UsageError("Unknown argument: " + argument);
     }
@@ -88,6 +115,11 @@ function parseOptions(command: Command, args: string[]): Options {
 
   if (!options.help && command === "grim-init" && !options.mode) {
     throw new UsageError("--mode is required for noninteractive initialization.");
+  }
+  if (!options.help && command === "grim-archive") {
+    if (!options.request) throw new UsageError("--request is required for archive planning.");
+    if (options.apply && options.dryRun) throw new UsageError("--apply and --dry-run cannot be combined.");
+    if (!options.confirmLocalAcceptance) throw new UsageError("--confirm-local-acceptance is required to evaluate local acceptance.");
   }
   return options;
 }
@@ -317,6 +349,13 @@ export function run(command: Command): number {
     result = statusResult(root);
   } else if (command === "grim-install-skills") {
     result = skillInstallResult(root, options);
+  } else if (command === "grim-archive") {
+    const archive = executeArchiveCommand(root, {
+      requestPath: options.request as string,
+      dryRun: !options.apply,
+      confirmLocalAcceptance: options.confirmLocalAcceptance,
+    });
+    result = envelope(command, archive.ok, archive.exitCode, archive.data, archive.diagnostics);
   } else {
     result = doctorResult(root);
   }

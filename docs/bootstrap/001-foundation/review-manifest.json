@@ -3,8 +3,8 @@
   "purpose": "grimoire:bootstrap-review:v1",
   "baseCommit": "3874d70c9b23817731079027d122b88bf13a7f17",
   "changeId": "chg-0bc4519c-198d-4cc9-b12d-fc49db98dbe5",
-  "revision": 5,
-  "digest": "sha256:48a157a9678fc71218badee15e5e776c0b221931181b85cf4e16bcac7b449f17",
+  "revision": 6,
+  "digest": "sha256:19ce7f27aef111f3b2fcfaeddc5169027714976aee38926720cb95035ad2eb9b",
   "paths": [
     {
       "path": "CONSTITUTION.md",
@@ -40,7 +40,7 @@
     },
     {
       "path": "docs/bootstrap/001-foundation/change.json",
-      "sha256": "c3a6a22469202cc4f7a1c89895d30aa71d0cebe2ca96cc0dfa80726e927edefa"
+      "sha256": "772a5f6684ed56d15c00c97c1321b4ba9693c5050bba08b238d8a9f62d54ec2c"
     },
     {
       "path": "docs/bootstrap/001-foundation/check-contract.md",
@@ -52,7 +52,7 @@
     },
     {
       "path": "docs/bootstrap/001-foundation/plan.md",
-      "sha256": "6a328f5e7930555d5e6e6941ad8228b73311af20ed9ce0495dd9b109f05e7d94"
+      "sha256": "6d6122739a4e728bb8a4e9d4b7322ee3aea0f6c7d7e13f8394d53e76f30cae8d"
     },
     {
       "path": "docs/bootstrap/001-foundation/proposal.md",
@@ -92,7 +92,7 @@
     },
     {
       "path": "docs/bootstrap/001-foundation/tasks.json",
-      "sha256": "dc26c9a874f36187f648ee36cc235b20a1183bfdbcf5ab70c95e15797d1eda42"
+      "sha256": "cf924497f9154db51badeafae036996f75e8c508a813ffb446b7aba8a9701f28"
     },
     {
       "path": "docs/decisions/ADR-0001-baseline.md",

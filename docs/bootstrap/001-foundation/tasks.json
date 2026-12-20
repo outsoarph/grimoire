@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "changeId": "chg-0bc4519c-198d-4cc9-b12d-fc49db98dbe5",
-  "revision": 5,
+  "revision": 6,
   "tasks": [
     {
       "id": "T001",
@@ -368,7 +368,7 @@
     {
       "id": "T008",
       "title": "Reconcile a verified change into spec archive",
-      "objective": "Compute and apply archive plan only for accepted scope with baseline conflict checks.",
+      "objective": "Compute and apply a conflict-checked archive plan for accepted scope; expose it as grim-archive and register its contract suite in CI.",
       "requirementIds": [
         "REQ-CORE-007",
         "REQ-KNOW-001"
@@ -379,6 +379,8 @@
       "writePaths": [
         "packages/core/**",
         "packages/cli/**",
+        "package.json",
+        "scripts/bootstrap/check-registry.ts",
         "tests/archive/**",
         "fixtures/archive/**"
       ],
@@ -401,6 +403,11 @@
         {
           "criterionId": "T008-AC-03",
           "description": "Final integration plan includes accepted delta and archived proposal/design/tasks in one reviewed change; missing acceptance or stale evaluated state blocks archive.",
+          "evidenceType": "automated"
+        },
+        {
+          "criterionId": "T008-AC-04",
+          "description": "The grim-archive executable is registered and its contract suite runs under the approved unit check.",
           "evidenceType": "automated"
         }
       ]

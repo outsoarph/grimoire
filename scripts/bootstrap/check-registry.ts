@@ -5,7 +5,7 @@ type Check = Readonly<
   { state: "manual" | "unavailable"; reason: string }
 >;
 const unit: Step = {
-  argv: ["--test", "tests/bootstrap/bootstrap-validator.test.ts", "tests/bootstrap/check-registry.test.ts", "tests/skills/skill-installer.test.ts"],
+  argv: ["--test", "tests/bootstrap/bootstrap-validator.test.ts", "tests/bootstrap/check-registry.test.ts", "tests/skills/skill-installer.test.ts", "tests/archive/archive.test.ts", "tests/archive/archive-cli.test.ts"],
   timeoutMs: 30_000,
 };
 const contract: Step = { argv: ["--test", "tests/bootstrap/bootstrap-contract.test.ts"], timeoutMs: 30_000 };
