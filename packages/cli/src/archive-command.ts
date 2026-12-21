@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import { CHECKS } from "../../../scripts/bootstrap/check-registry.ts";
 import { closeSync, constants, fstatSync, lstatSync, openSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { loadChange, type ChangeBundlePaths } from "../../core/src/artifacts.ts";
+import { ArtifactValidationError, loadChange, type ChangeBundlePaths } from "../../core/src/artifacts.ts";
 import { runArchive } from "./archive-runner.ts";
 import { archiveSpecPathForCapability, archiveTargetsForDeltas, type ArchivePlanRequest } from "../../core/src/archive.ts";
 
@@ -21,6 +21,52 @@ export interface ArchiveCommandResult {
   exitCode: number;
   data: Record<string, unknown>;
   diagnostics: { code: string; severity: "error"; message: string }[];
+}
+
+const INVALID_ARCHIVE_INPUT_CODES = new Set([
+  "ARCHIVE_ACCEPTANCE_INVALID",
+  "ARCHIVE_BASE_INVALID",
+  "ARCHIVE_CAPABILITY_INVALID",
+  "ARCHIVE_CHANGE_INVALID",
+  "ARCHIVE_CHANGE_MISMATCH",
+  "ARCHIVE_DELTA_INVALID",
+  "ARCHIVE_INPUT_MISSING",
+  "ARCHIVE_PATH_INVALID",
+  "ARCHIVE_PLAN_INVALID",
+  "ARCHIVE_REF_INVALID",
+  "ARCHIVE_REQUEST_INVALID",
+  "ARCHIVE_SCHEMA_INVALID",
+  "ARCHIVE_SPEC_INVALID",
+  "ARCHIVE_TARGET_INVALID",
+  "ARCHIVE_TARGET_MISSING",
+]);
+
+const ARCHIVE_VERIFICATION_ERROR_CODES = new Set([
+  "ARCHIVE_CHECKS_INCOMPLETE",
+  "ARCHIVE_EVIDENCE_DUPLICATE",
+  "ARCHIVE_EVIDENCE_INVALID",
+  "ARCHIVE_EVIDENCE_MISSING",
+  "ARCHIVE_EVIDENCE_STALE",
+  "ARCHIVE_EVIDENCE_UNEXPECTED",
+  "ARCHIVE_LOG_INVALID",
+  "ARCHIVE_RESULT_INVALID",
+]);
+
+const ARCHIVE_EXTERNAL_ERROR_CODES = new Set([
+  "ARCHIVE_LOCK_FAILED",
+  "ARCHIVE_PATH_READ_FAILED",
+  "GIT_STATE_UNAVAILABLE",
+  "LOCAL_REVIEWER_UNAVAILABLE",
+]);
+
+export function archiveCommandExitCodeFor(code: string): number {
+  if (INVALID_ARCHIVE_INPUT_CODES.has(code)) return 2;
+  if (ARCHIVE_VERIFICATION_ERROR_CODES.has(code)) return 5;
+  if (ARCHIVE_EXTERNAL_ERROR_CODES.has(code)) return 4;
+  if (code === "ARCHIVE_APPLY_FAILED" || code === "ARCHIVE_ROLLBACK_FAILED") return 1;
+  if (code.startsWith("ARCHIVE_") || code.startsWith("APPROVAL_") || code.startsWith("SCOPE_") ||
+      code === "LOCAL_ACCEPTANCE_CONFIRMATION_REQUIRED") return 3;
+  return 1;
 }
 
 function object(value: unknown, label: string): JsonObject {
@@ -198,10 +244,12 @@ export function executeArchiveCommand(root: string, options: ArchiveCommandOptio
     };
   } catch (error) {
     const message = error instanceof Error ? error.message : "Archive planning failed.";
-    const code = /^[A-Z][A-Z0-9_]+:/.exec(message)?.[0].slice(0, -1) ?? "ARCHIVE_FAILED";
+    const code = error instanceof ArtifactValidationError
+      ? "ARCHIVE_SCHEMA_INVALID"
+      : /^[A-Z][A-Z0-9_]+:/.exec(message)?.[0].slice(0, -1) ?? "ARCHIVE_FAILED";
     return {
       ok: false,
-      exitCode: 1,
+      exitCode: archiveCommandExitCodeFor(code),
       data: { message },
       diagnostics: [{ code, severity: "error", message }],
     };

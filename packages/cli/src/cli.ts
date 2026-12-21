@@ -318,7 +318,13 @@ export function run(command: Command): number {
     options = parseOptions(command, args);
   } catch (reason) {
     const message = reason instanceof Error ? reason.message : "Invalid command arguments.";
-    const result = usageFailure(command, { json: args.includes("--json"), dryRun: false, help: false }, message);
+    const result = usageFailure(command, {
+      json: args.includes("--json"),
+      dryRun: false,
+      apply: false,
+      confirmLocalAcceptance: false,
+      help: false,
+    }, message);
     emit(result, args.includes("--json"));
     process.exitCode = result.exitCode;
     return result.exitCode;

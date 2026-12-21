@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { isAbsolute } from "node:path";
 import { validateAgainstSchema } from "./schema.ts";
-import { readSecureProjectFile } from "./secure-fs.ts";
+import { readSecureProjectFile, type SecureProjectRoot } from "./secure-fs.ts";
 
 type JsonObject = Record<string, unknown>;
 
@@ -83,9 +83,9 @@ function safePathList(value: unknown, label: string): string[] {
   return value.map(path => safeRelativePath(path as string, label));
 }
 
-function readProjectFile(root: string, path: string): Buffer {
+function readProjectFile(root: string, path: string, stableRoot?: SecureProjectRoot): Buffer {
   try {
-    const snapshot = readSecureProjectFile(root, path);
+    const snapshot = readSecureProjectFile(root, path, false, stableRoot);
     if (!snapshot) throw new ArtifactValidationError("Required artifact is missing: " + path);
     return snapshot.content;
   } catch (error) {
@@ -94,9 +94,9 @@ function readProjectFile(root: string, path: string): Buffer {
   }
 }
 
-function readJson(root: string, path: string): unknown {
+function readJson(root: string, path: string, stableRoot?: SecureProjectRoot): unknown {
   try {
-    return JSON.parse(readProjectFile(root, path).toString("utf8")) as unknown;
+    return JSON.parse(readProjectFile(root, path, stableRoot).toString("utf8")) as unknown;
   } catch (error) {
     if (error instanceof ArtifactValidationError) throw error;
     throw new ArtifactValidationError("Invalid JSON in " + path + ": " + (error as Error).message);
@@ -444,11 +444,11 @@ export function generateTaskView(change: JsonObject, tasks: readonly Task[], ord
     "\n\n> Derived from tasks.json. This view is not approval or execution authority; readiness is derived from validated scope, policy, approved refs and prerequisite evidence.\n\n" + sections.join("\n\n");
 }
 
-export function computeChangeDigest(root: string, normativePaths: readonly string[]): string {
+export function computeChangeDigest(root: string, normativePaths: readonly string[], stableRoot?: SecureProjectRoot): string {
   const normalized = normativePaths.map(path => safeRelativePath(path, "digest path"));
   if (new Set(normalized).size !== normalized.length) throw new ArtifactValidationError("Digest input paths contain duplicates or collisions.");
   const paths = normalized.filter(path => !isGeneratedPath(path)).sort();
-  const snapshots = new Map(paths.map(path => [path, readProjectFile(root, path)]));
+  const snapshots = new Map(paths.map(path => [path, readProjectFile(root, path, stableRoot)]));
   return computeChangeDigestFromSnapshots(paths, snapshots);
 }
 
@@ -512,7 +512,7 @@ export type ChangeBundlePaths = Readonly<{
   registeredCheckIds: ReadonlySet<string>;
 }>;
 
-export function loadChange(root: string, paths: ChangeBundlePaths): ValidatedChange {
+export function loadChange(root: string, paths: ChangeBundlePaths, stableRoot?: SecureProjectRoot): ValidatedChange {
   const changePath = safeRelativePath(paths.change, "change manifest path");
   const proposalPath = safeRelativePath(paths.proposal, "proposal path");
   const baselinePath = safeRelativePath(paths.baseline, "baseline path");
@@ -533,16 +533,16 @@ export function loadChange(root: string, paths: ChangeBundlePaths): ValidatedCha
   if (!paths.registeredCheckIds || typeof paths.registeredCheckIds.has !== "function") {
     throw new ArtifactValidationError("A trusted check registry must be supplied to validate the task graph.");
   }
-  const change = object(readJson(root, changePath), "change manifest");
-  const graph = object(readJson(root, graphPath), "task graph");
-  const proposal = readProjectFile(root, proposalPath).toString("utf8");
-  const baseline = readProjectFile(root, baselinePath).toString("utf8");
-  const deltas = deltaPaths.map(path => ({ path, markdown: readProjectFile(root, path).toString("utf8") }));
+  const change = object(readJson(root, changePath, stableRoot), "change manifest");
+  const graph = object(readJson(root, graphPath, stableRoot), "task graph");
+  const proposal = readProjectFile(root, proposalPath, stableRoot).toString("utf8");
+  const baseline = readProjectFile(root, baselinePath, stableRoot).toString("utf8");
+  const deltas = deltaPaths.map(path => ({ path, markdown: readProjectFile(root, path, stableRoot).toString("utf8") }));
   const requirements = buildRequirementInventory(baseline, deltas);
   const validated = validateTaskGraph(change, graph, requirements, paths.registeredCheckIds, proposal);
   const boundPaths = [changePath, proposalPath, baselinePath, graphPath, designPath, planPath, ...deltaPaths, constitutionPath, ...standardPaths, ...policyPaths, ...configPaths];
   if (boundPaths.some(isGeneratedPath)) throw new ArtifactValidationError("Generated views and run metadata cannot be approval-bound inputs.");
   if (new Set(boundPaths).size !== boundPaths.length) throw new ArtifactValidationError("Approval-bound input paths contain duplicates or collisions.");
-  const digest = computeChangeDigest(root, boundPaths);
+  const digest = computeChangeDigest(root, boundPaths, stableRoot);
   return { change, tasks: validated.tasks, taskOrder: validated.order, requirements, digest, boundFiles: [...boundPaths].sort() };
 }

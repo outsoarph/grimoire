@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -12,6 +12,7 @@ import {
   archiveSpecPathForCapability,
   planArchive,
   recoverArchiveTransaction,
+  withArchiveTransaction,
   type ArchivePlanRequest,
   type ArchiveTransactionJournal,
 } from "../../packages/core/src/archive.ts";
@@ -376,6 +377,51 @@ test("archive recovery leaves a concurrent destination change intact and reports
   });
 });
 
+test("archive recovery preserves an unrelated file at a staged temp path", () => {
+  withFixture(root => {
+    const path = archiveSpecPathForCapability("core");
+    const absolutePath = join(root, path);
+    const before = readFileSync(absolutePath);
+    const after = Buffer.from("Planned archive write.\n");
+    const transactionId = "44444444-4444-4444-8444-444444444444";
+    const journal: ArchiveTransactionJournal = {
+      schemaVersion: 1,
+      transactionId,
+      changeId: "chg-22222222-2222-4222-8222-222222222222",
+      writes: [{
+        path,
+        beforeSha256: createHash("sha256").update(before).digest("hex"),
+        beforeContentBase64: before.toString("base64"),
+        beforeMode: statSync(absolutePath).mode & 0o777,
+        afterSha256: createHash("sha256").update(after).digest("hex"),
+        afterMode: statSync(absolutePath).mode & 0o777,
+        temporaryPath: ".grimoire/specs/core/.grim-archive-" + transactionId + "-1.tmp",
+      }],
+    };
+    const stagedPath = join(root, journal.writes[0].temporaryPath);
+    const concurrent = Buffer.from("Unrelated temporary file.\n");
+    writeFileSync(stagedPath, concurrent);
+    writeFileSync(join(root, ".grimoire/.grim-archive-transaction.json"), JSON.stringify(journal));
+
+    assert.throws(() => recoverArchiveTransaction(root), /ARCHIVE_RECOVERY_CONFLICT/);
+    assert.deepEqual(readFileSync(stagedPath), concurrent);
+    assert.equal(existsSync(join(root, ".grimoire/.grim-archive-transaction.json")), true);
+  });
+});
+
+test("archive transaction refuses a replaced project root", () => {
+  withFixture(root => {
+    const request = createRequest(root);
+    const movedRoot = root + ".moved";
+    withArchiveTransaction(root, transaction => {
+      renameSync(root, movedRoot);
+      mkdirSync(root);
+      assert.throws(() => planArchive(request, transaction), /ARCHIVE_ROOT_CHANGED/);
+      assert.equal(existsSync(join(root, ".grimoire")), false);
+    });
+  });
+});
+
 test("CLI adapter checks the real Git ref and base snapshot before dry-run or apply", () => {
   withFixture(root => {
     mkdirSync(join(root, ".grimoire/specs/core"), { recursive: true });
@@ -420,9 +466,36 @@ test("CLI adapter checks the real Git ref and base snapshot before dry-run or ap
     };
     writeFileSync(join(root, preview.plan.writes[interruptedSpecIndex].path), preview.plan.writes[interruptedSpecIndex].content);
     writeFileSync(join(root, ".grimoire/.grim-archive-transaction.json"), JSON.stringify(journal));
-    const applied = runArchive(request, false);
+    const wrapperDirectory = join(root, "..", "git-wrapper");
+    mkdirSync(wrapperDirectory);
+    const realGit = execFileSync("which", ["git"], { encoding: "utf8" }).trim();
+    const marker = join(root, "..", "git-lock-checks.log");
+    const wrapper = join(wrapperDirectory, "git");
+    writeFileSync(wrapper, "#!/bin/sh\nif [ -f \"$GRIM_ARCHIVE_TEST_LOCK\" ]; then echo locked >> \"$GRIM_ARCHIVE_TEST_MARKER\"; else echo missing >> \"$GRIM_ARCHIVE_TEST_MARKER\"; fi\nexec \"$GRIM_ARCHIVE_TEST_REAL_GIT\" \"$@\"\n");
+    chmodSync(wrapper, 0o755);
+    const previousPath = process.env.PATH;
+    const previousLock = process.env.GRIM_ARCHIVE_TEST_LOCK;
+    const previousMarker = process.env.GRIM_ARCHIVE_TEST_MARKER;
+    const previousRealGit = process.env.GRIM_ARCHIVE_TEST_REAL_GIT;
+    let applied: ReturnType<typeof runArchive> | undefined;
+    try {
+      process.env.PATH = wrapperDirectory + ":" + (previousPath ?? "");
+      process.env.GRIM_ARCHIVE_TEST_LOCK = join(root, ".grimoire/.grim-archive-lock");
+      process.env.GRIM_ARCHIVE_TEST_MARKER = marker;
+      process.env.GRIM_ARCHIVE_TEST_REAL_GIT = realGit;
+      applied = runArchive(request, false);
+    } finally {
+      if (previousPath === undefined) delete process.env.PATH; else process.env.PATH = previousPath;
+      if (previousLock === undefined) delete process.env.GRIM_ARCHIVE_TEST_LOCK; else process.env.GRIM_ARCHIVE_TEST_LOCK = previousLock;
+      if (previousMarker === undefined) delete process.env.GRIM_ARCHIVE_TEST_MARKER; else process.env.GRIM_ARCHIVE_TEST_MARKER = previousMarker;
+      if (previousRealGit === undefined) delete process.env.GRIM_ARCHIVE_TEST_REAL_GIT; else process.env.GRIM_ARCHIVE_TEST_REAL_GIT = previousRealGit;
+    }
+    assert.ok(applied);
     assert.equal(applied.state, "applied");
     assert.ok(applied.appliedPaths.includes(".grimoire/specs/core/spec.md"));
     assert.equal(existsSync(join(root, ".grimoire/.grim-archive-transaction.json")), false);
+    const lockChecks = readFileSync(marker, "utf8").trim().split("\n");
+    assert.ok(lockChecks.length > 0);
+    assert.ok(lockChecks.every(value => value === "locked"));
   });
 });

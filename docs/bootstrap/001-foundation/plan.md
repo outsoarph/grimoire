@@ -1,4 +1,4 @@
-# Foundation plan · revision 3
+# Foundation plan · revision 4
 
 Canonical task definitions are [tasks.json](tasks.json). [tasks.md](tasks.md) is a generated review view, not independent status or authority. GitHub milestone #1 is a tracker; issue bodies link to exact reviewed Git definitions. The ten stable task IDs and prerequisite chain are preserved. Explicit acceptance criteria and scoped candidate paths must be checked before each task starts.
 
@@ -15,4 +15,4 @@ T001 is the first candidate after owner-reviewed foundation approval; because it
 
 ## T008 scope revision
 
-Revision 6 adds the package command manifest and trusted check registry to T008 so `grim-archive` is installable and the archive suite is exercised by the registered unit check. Revision 7 adds the public command registry to T008 so `grim-archive --change` and its supplementary evidence request are documented together. T008-AC-04 and T008-AC-05 verify the integrations; the existing archive behavior criteria and task dependencies are unchanged.
+Revision 6 adds the package command manifest and trusted check registry to T008 so `grim-archive` is installable and the archive suite is exercised by the registered unit check. Revision 7 adds the public command registry to T008 so `grim-archive --change` and its supplementary evidence request are documented together. Revision 8 adds the package lockfile so the public executable declaration stays synchronized, and makes archive exit-code behavior and transaction-root safety explicit acceptance criteria. T008-AC-04 through T008-AC-07 verify the integrations; the existing archive behavior criteria and task dependencies are unchanged.

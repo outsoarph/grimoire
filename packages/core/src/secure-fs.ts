@@ -22,6 +22,14 @@ export interface SecureFileSnapshot {
   mode: number;
 }
 
+export interface SecureProjectRoot {
+  readonly path: string;
+  readonly directoryFd: number;
+  readonly device: bigint;
+  readonly inode: bigint;
+  close(): void;
+}
+
 export interface CreatedSecureDirectory {
   parentFd: number;
   name: string;
@@ -62,15 +70,63 @@ function validatePath(path: string): string[] {
   return segments;
 }
 
+/** Hold one verified project-root descriptor across a multi-file operation. */
+export function openSecureProjectRoot(root: string): SecureProjectRoot {
+  const project = resolve(root);
+  let directoryFd: number | undefined;
+  try {
+    const rootInfo = lstatSync(project, { bigint: true });
+    if (rootInfo.isSymbolicLink() || !rootInfo.isDirectory()) throw new SecurePathError("Project root must be a real directory.");
+    directoryFd = openSync(project, constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW);
+    const openedRoot = fstatSync(directoryFd, { bigint: true });
+    if (!openedRoot.isDirectory() || openedRoot.dev !== rootInfo.dev || openedRoot.ino !== rootInfo.ino) {
+      throw new SecurePathError("Project root changed while it was opened.");
+    }
+    let closed = false;
+    return Object.freeze({
+      path: project,
+      directoryFd,
+      device: openedRoot.dev,
+      inode: openedRoot.ino,
+      close() {
+        if (closed) return;
+        closed = true;
+        closeSync(directoryFd!);
+      },
+    });
+  } catch (error) {
+    if (directoryFd !== undefined) {
+      try { closeSync(directoryFd); } catch { /* descriptor may already be closed */ }
+    }
+    if (error instanceof SecurePathError) throw error;
+    throw new SecurePathError("Unable to hold a stable project root.");
+  }
+}
+
+export function secureProjectRootMatches(root: string, expected: SecureProjectRoot): boolean {
+  try {
+    if (resolve(root) !== expected.path) return false;
+    const current = lstatSync(expected.path, { bigint: true });
+    const held = fstatSync(expected.directoryFd, { bigint: true });
+    return !current.isSymbolicLink() && current.isDirectory() && held.isDirectory() &&
+      current.dev === expected.device && current.ino === expected.inode &&
+      held.dev === expected.device && held.ino === expected.inode;
+  } catch {
+    return false;
+  }
+}
+
 /** Open every parent component relative to an already-open directory descriptor. */
 export function openSecureParent(
   root: string,
   path: string,
   createDirectories = false,
   onDirectoryCreated?: (directory: CreatedSecureDirectory) => void,
+  expectedRoot?: SecureProjectRoot,
 ): SecureParentHandle | null {
   const segments = validatePath(path);
   const project = resolve(root);
+  if (expectedRoot && project !== expectedRoot.path) throw new SecurePathError("Project root does not match the held transaction root.");
   const descriptors: number[] = [];
   const created: CreatedSecureDirectory[] = [];
   try {
@@ -81,6 +137,13 @@ export function openSecureParent(
     const openedRoot = fstatSync(rootFd, { bigint: true });
     if (!openedRoot.isDirectory() || openedRoot.dev !== rootInfo.dev || openedRoot.ino !== rootInfo.ino) {
       throw new SecurePathError("Project root changed while it was opened.");
+    }
+    if (expectedRoot) {
+      const heldRoot = fstatSync(expectedRoot.directoryFd, { bigint: true });
+      if (!heldRoot.isDirectory() || heldRoot.dev !== expectedRoot.device || heldRoot.ino !== expectedRoot.inode ||
+          openedRoot.dev !== expectedRoot.device || openedRoot.ino !== expectedRoot.inode) {
+        throw new SecurePathError("Project root changed during the transaction.");
+      }
     }
 
     let parentFd = rootFd;
@@ -140,8 +203,8 @@ export function openSecureParent(
   }
 }
 
-export function readSecureProjectFile(root: string, path: string, optional = false): SecureFileSnapshot | null {
-  const parent = openSecureParent(root, path);
+export function readSecureProjectFile(root: string, path: string, optional = false, expectedRoot?: SecureProjectRoot): SecureFileSnapshot | null {
+  const parent = openSecureParent(root, path, false, undefined, expectedRoot);
   if (!parent) {
     if (optional) return null;
     throw new SecurePathError("Required project file is missing: " + path);
@@ -173,8 +236,8 @@ export function readSecureProjectFile(root: string, path: string, optional = fal
   }
 }
 
-export function secureParentMatches(root: string, path: string, directoryFd: number): boolean {
-  const current = openSecureParent(root, path);
+export function secureParentMatches(root: string, path: string, directoryFd: number, expectedRoot?: SecureProjectRoot): boolean {
+  const current = openSecureParent(root, path, false, undefined, expectedRoot);
   if (!current) return false;
   try {
     const expectedInfo = fstatSync(directoryFd, { bigint: true });

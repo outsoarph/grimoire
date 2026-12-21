@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { computeChangeDigest, loadChange, type ChangeBundlePaths } from "./artifacts.ts";
 import { SchemaDefinitionError, validateAgainstSchema } from "./schema.ts";
+import type { SecureProjectRoot } from "./secure-fs.ts";
 
 export type ApprovalGate = "spec" | "acceptance";
 export type ChangeRisk = "low" | "medium" | "high" | "critical";
@@ -32,6 +33,8 @@ export interface ScopeApprovalInput {
   root: string;
   /** Explicit paths and trusted check IDs used to validate the complete change bundle. */
   paths: ChangeBundlePaths;
+  /** Held root descriptor used when approval is evaluated inside an archive transaction. */
+  stableRoot?: SecureProjectRoot;
   /** Current trusted ID-to-definition registry, including resolved argv and timeout policy. */
   trustedCheckDefinitions: ReadonlyMap<string, unknown>;
   gate: ApprovalGate;
@@ -142,7 +145,7 @@ function trustedCheckRegistryDigest(
 
 function approvalPolicyDigest(input: ScopeApprovalInput): string {
   const policyPaths = [...input.paths.approvalInputs.policies, ...input.paths.approvalInputs.configs];
-  const policyFilesDigest = computeChangeDigest(input.root, policyPaths);
+  const policyFilesDigest = computeChangeDigest(input.root, policyPaths, input.stableRoot);
   const checkRegistryDigest = trustedCheckRegistryDigest(input.trustedCheckDefinitions, input.paths.registeredCheckIds);
   const hash = createHash("sha256");
   hash.update("grimoire:approval-policy:v1\0", "utf8");
@@ -161,7 +164,7 @@ function validRecord(value: unknown): value is ApprovalRecord {
 
 function validatedScope(input: ScopeApprovalInput): ScopeFacts {
   if (!FULL_SHA.test(input.currentCommit)) throw new Error("The evaluated repository ref must be a full commit SHA.");
-  const change = loadChange(input.root, input.paths);
+  const change = loadChange(input.root, input.paths, input.stableRoot);
   const raw = change.change;
   const changeId = raw.changeId;
   const revision = raw.revision;

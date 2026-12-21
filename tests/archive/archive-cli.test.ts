@@ -8,6 +8,7 @@ import { join } from "node:path";
 import test from "node:test";
 import { createScopeApproval } from "../../packages/core/src/approval.ts";
 import { loadChange, type ChangeBundlePaths, type Task } from "../../packages/core/src/artifacts.ts";
+import { archiveCommandExitCodeFor } from "../../packages/cli/src/archive-command.ts";
 import type { VerificationReport } from "../../packages/core/src/verification.ts";
 import { CHECKS, getCheck } from "../../scripts/bootstrap/check-registry.ts";
 
@@ -102,7 +103,14 @@ test("grim-archive is a registered executable and documents preview and apply mo
   const packageManifest = JSON.parse(readFileSync(join(repositoryRoot, "package.json"), "utf8")) as {
     bin?: Record<string, string>;
   };
+  const packageLock = JSON.parse(readFileSync(join(repositoryRoot, "package-lock.json"), "utf8")) as {
+    packages?: { ""?: { bin?: Record<string, string> } };
+  };
   assert.equal(packageManifest.bin?.["grim-archive"], "./packages/cli/bin/grim-archive.ts");
+  assert.deepEqual(
+    Object.fromEntries(Object.entries(packageManifest.bin ?? {}).map(([name, path]) => [name, path.replace(/^\.\//, "")])),
+    packageLock.packages?.[""]?.bin,
+  );
   const unit = getCheck("unit");
   assert.equal(unit?.state, "executable");
   assert.equal(unit?.state === "executable" && unit.steps.some(step =>
@@ -117,6 +125,14 @@ test("grim-archive is a registered executable and documents preview and apply mo
   assert.match(result.data.message, /grim-archive --change .*--request/);
   assert.match(result.data.message, /--request .*--dry-run\|--apply/);
   assert.match(result.data.message, /--confirm-local-acceptance/);
+});
+
+test("archive errors map to the documented CLI exit-code classes", () => {
+  assert.equal(archiveCommandExitCodeFor("ARCHIVE_REQUEST_INVALID"), 2);
+  assert.equal(archiveCommandExitCodeFor("ARCHIVE_BASE_CONFLICT"), 3);
+  assert.equal(archiveCommandExitCodeFor("GIT_STATE_UNAVAILABLE"), 4);
+  assert.equal(archiveCommandExitCodeFor("ARCHIVE_EVIDENCE_MISSING"), 5);
+  assert.equal(archiveCommandExitCodeFor("ARCHIVE_APPLY_FAILED"), 1);
 });
 
 test("grim-archive requires a request and an explicit local acceptance signal", () => {
@@ -141,7 +157,7 @@ test("grim-archive reads a data-only request without adding it to the evaluated 
       "--request", requestPath,
       "--confirm-local-acceptance",
     ]);
-    assert.equal(result.status, 1);
+    assert.equal(result.status, 2);
     assert.match(result.stdout, /ARCHIVE_REQUEST_INVALID/);
   } finally {
     rmSync(directory, { recursive: true, force: true });
