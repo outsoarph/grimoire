@@ -29,7 +29,7 @@ Grimoire is being built in public by [Outsoar PH](https://github.com/outsoarph).
 | [Security and governance](docs/06-security-governance.md) | Threat model and enforcement requirements |
 | [Repository governance](docs/repository-governance.md) | Verified GitHub protection and security settings |
 | [Roadmap](docs/07-roadmap.md) | Release milestones and verification gates |
-| [Architecture decisions](docs/decisions/ADR-0001-baseline.md) | Proposed decisions and open questions |
+| [Architecture decisions](docs/decisions/ADR-0001-baseline.md), [skill composition (ADR-0004)](docs/decisions/ADR-0004-skill-composition.md) | Proposed decisions and open questions |
 | [Reference audit](docs/08-reference-frameworks.md) | Static design research and provenance |
 | [Build in public](docs/09-build-in-public.md) | Public contribution and disclosure boundaries |
 

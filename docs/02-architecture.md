@@ -6,8 +6,6 @@
 
 A modular monorepo with deterministic filesystem/domain core and composable agent skills, runtime and work-tracker adapters. Begin as a local CLI and skill distribution rather than a distributed service. Add durable orchestration only when integration reliability and demand justify it. The core must work offline with no tracker or model for deterministic operations.
 
-**Proposed amendment:** [ADR-0004](decisions/ADR-0004-skill-composition.md) describes opt-in, pinned upstream capability bindings behind Grimoire skill contracts. Existing standalone skills and deterministic operations remain offline-capable; the resolver and adapter are not implemented by this documentation.
-
 ## Domain vocabulary and boundaries
 
 Use engineering terms in APIs, schemas, logs and policy. The following aliases may appear in friendly command help or docs; no need to reproduce third-party fictional characters/art, franchise assets or levels.
