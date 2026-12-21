@@ -1,6 +1,6 @@
 # Proposed first change — Grimoire local foundation
 
-**Revision 5 · Awaiting owner-reviewed approval.** Change ID: `chg-0bc4519c-198d-4cc9-b12d-fc49db98dbe5`. Base and scope are bound by [change.json](change.json). This is a proposed engineering baseline, not shipped functionality or permission to execute agents.
+**Revision 9 · Awaiting owner-reviewed approval.** Change ID: `chg-0bc4519c-198d-4cc9-b12d-fc49db98dbe5`. Base and scope are bound by [change.json](change.json). This is a proposed engineering baseline, not shipped functionality or permission to execute agents.
 
 ## Objective
 
@@ -9,8 +9,8 @@ Ship a verified local-first Grimoire v0.1 foundation: deterministic artifacts an
 ## In scope
 
 - T001 technology/distribution, provenance, trusted-check registry and bootstrap CI spike. TypeScript/Node.js is the candidate, not a final choice; evaluate Python and record the evidence-based decision. T001 also defines the default project-local Grimoire label catalog, emoji-prefixed display names, repository override contract, and the future Zero-Blocker Ticket Contract. The maintainer reviews and activates the verified required check before T002.
-- Core schema validation, project scaffold, change and living-spec inventory, delta/digest/task graph, project-local default label catalog with an emoji-prefixed Grimoire preset and repository overrides, and grim-* skills. The overnight eligibility contract is documented for later GitHub/runtime integration. Issue tagging and provider-side label changes remain deferred.
-- Local approval gates, isolated pinned worktrees and bounded fake-first runtime; independent verification, archive planning and golden fixture.
+- Core schema validation, project scaffold, change and living-spec inventory, delta/digest/task graph, synchronized package manifest and lockfile for public CLI commands, project-local default label catalog with an emoji-prefixed Grimoire preset and repository overrides, and grim-* skills. The overnight eligibility contract is documented for later GitHub/runtime integration. Issue tagging and provider-side label changes remain deferred.
+- Local approval gates, isolated pinned worktrees and bounded fake-first runtime; independent verification with validated timestamps, exact Git base-path checks, and archive recovery bound to a locked project root and verified file snapshots. Stale-lock cleanup uses an exclusive acquisition fence and fails closed if that fence is stale.
 - Documentation, package build/release readiness, tests and review of configured actual Codex support. Publishing tags or packages is separate authorization.
 
 ## Out of scope

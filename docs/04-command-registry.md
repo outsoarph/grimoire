@@ -30,7 +30,7 @@ D = deterministic CLI operation; S = composable agent skill; H = hybrid (skill +
 | grim-cast | H/R | 0.1 | --change --task optional | approved mission brief or bounded local runtime execution; isolated, no merge |
 | grim-verify | H | 0.1 | --change --task optional --ref | independent test/diff evidence and criteria mapping |
 | grim-review | S/H | 0.1 | --change --task optional --ref | structured findings, severity and evidence; never self-approve |
-| grim-archive | D/H | 0.1 | --change | preview/apply validated delta and archive plan; final reviewed Git integration required |
+| grim-archive | D/H | 0.1 | --change, --request, --confirm-local-acceptance, --dry-run/--apply | preview/apply validated delta and archive plan; serializes local applies and recovers interrupted transactions; divergent destinations preserve the recovery journal and block; final reviewed Git integration required |
 | grim-intake | R | 0.2 | --issue owner/repo#n | import intent into proposal draft; no auto-implementation |
 | grim-publish | R | 0.2 | --change | approved graph → linked thin issues; idempotent dry-run first |
 | grim-pick | R | 0.2 | --change --task | human-coordinated selection/assignment; check eligibility; not atomic cloud claim |
@@ -101,8 +101,8 @@ grim-pr --change <change-id> --kind implementation
 Human review and integration precede final archive. For a single task with accepted evidence, prepare archive alongside final implementation PR; for multiple tasks, use reviewed integration branch then final integration PR.
 
 ```bash
-grim-archive --change <change-id> --dry-run
-grim-archive --change <change-id>
+grim-archive --change <change-id> --request <request.json> --confirm-local-acceptance --dry-run
+grim-archive --change <change-id> --request <request.json> --confirm-local-acceptance --apply
 grim-pr --change <change-id> --kind integration
 grim-sync --change <change-id>
 ```

@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "changeId": "chg-22222222-2222-4222-8222-222222222222",
+  "revision": 1,
+  "tasks": [
+    {
+      "id": "T001",
+      "title": "Update the core capability",
+      "objective": "Apply the accepted core delta.",
+      "requirementIds": ["REQ-CORE-001"],
+      "dependsOn": [],
+      "writePaths": ["packages/core/**", "tests/archive/**"],
+      "risk": "high",
+      "checks": ["unit", "contract"],
+      "acceptance": [{"criterionId":"T001-AC-01","description":"The core capability is verified.","evidenceType":"automated"}]
+    },
+    {
+      "id": "T002",
+      "title": "Preserve the archive contract",
+      "objective": "Keep baseline history intact.",
+      "requirementIds": ["REQ-CORE-010"],
+      "dependsOn": ["T001"],
+      "writePaths": ["packages/core/**", "tests/archive/**"],
+      "risk": "high",
+      "checks": ["unit", "contract"],
+      "acceptance": [{"criterionId":"T002-AC-01","description":"Unrelated history is preserved.","evidenceType":"automated"}]
+    }
+  ]
+}

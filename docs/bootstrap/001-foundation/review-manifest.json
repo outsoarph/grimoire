@@ -3,8 +3,8 @@
   "purpose": "grimoire:bootstrap-review:v1",
   "baseCommit": "3874d70c9b23817731079027d122b88bf13a7f17",
   "changeId": "chg-0bc4519c-198d-4cc9-b12d-fc49db98dbe5",
-  "revision": 5,
-  "digest": "sha256:48a157a9678fc71218badee15e5e776c0b221931181b85cf4e16bcac7b449f17",
+  "revision": 9,
+  "digest": "sha256:e943fbd4ef3c7f78bb0ef1000152f1b6b754d01618e79638d2b4addecd7374cc",
   "paths": [
     {
       "path": "CONSTITUTION.md",
@@ -20,7 +20,7 @@
     },
     {
       "path": "docs/04-command-registry.md",
-      "sha256": "17d6db8148ef6561f484e04e742e6270ea7971d03b46fe8a7ec62396a0635194"
+      "sha256": "45cdd84fb6bb0d424a2559a7ef93ea2d756199b25d2602a69f646532ac028597"
     },
     {
       "path": "docs/05-workflows.md",
@@ -40,7 +40,7 @@
     },
     {
       "path": "docs/bootstrap/001-foundation/change.json",
-      "sha256": "c3a6a22469202cc4f7a1c89895d30aa71d0cebe2ca96cc0dfa80726e927edefa"
+      "sha256": "3a3d1caaa3b2561001938174882c60ac7f1a62ea071c451fb13e44e13cc12c96"
     },
     {
       "path": "docs/bootstrap/001-foundation/check-contract.md",
@@ -52,11 +52,11 @@
     },
     {
       "path": "docs/bootstrap/001-foundation/plan.md",
-      "sha256": "6a328f5e7930555d5e6e6941ad8228b73311af20ed9ce0495dd9b109f05e7d94"
+      "sha256": "1176fb85dd848188c41632dda906bf443d13057817f7ae9e64576f8b1f346e67"
     },
     {
       "path": "docs/bootstrap/001-foundation/proposal.md",
-      "sha256": "f47d8c33fcf9b26ab5ae1e958a63a2dcb8b1a7e04c9c367a4c5d085654068940"
+      "sha256": "10fa19dfc72055eea97a5042f0a6ef8ceab9ed699f213aef4df880c1f5c50b9e"
     },
     {
       "path": "docs/bootstrap/001-foundation/specs/cli/delta.md",
@@ -92,7 +92,7 @@
     },
     {
       "path": "docs/bootstrap/001-foundation/tasks.json",
-      "sha256": "dc26c9a874f36187f648ee36cc235b20a1183bfdbcf5ab70c95e15797d1eda42"
+      "sha256": "423abf626a696dee439890a6cffa768dc6ff337a76ba29ffc6caa19ec17acc6b"
     },
     {
       "path": "docs/decisions/ADR-0001-baseline.md",
@@ -101,6 +101,14 @@
     {
       "path": "docs/repository-governance.md",
       "sha256": "cfbb66239c60cdc5cb475e19d52bc37677a8a97191b853e96d905760bb4c6fd1"
+    },
+    {
+      "path": "package-lock.json",
+      "sha256": "b545f45058091e22f33f002a1f4133d2f43c334a4396661163051760d49d9dd3"
+    },
+    {
+      "path": "package.json",
+      "sha256": "7d95e5cefff67d6d4b4e2b7400f938a25dd8e0f1e0516f8f47078d5e54573dca"
     },
     {
       "path": "schemas/approval.schema.json",
@@ -125,6 +133,10 @@
     {
       "path": "schemas/task-graph.schema.json",
       "sha256": "9db09910f1900f9262f2532c2c8935d51fe3868681960ed6afa46fbe8dd70763"
+    },
+    {
+      "path": "scripts/bootstrap/check-registry.ts",
+      "sha256": "d3685978909b52fa00514ecdad9ed09c82810f7874c325ca6cc7234806170589"
     },
     {
       "path": "templates/github/labels.json",

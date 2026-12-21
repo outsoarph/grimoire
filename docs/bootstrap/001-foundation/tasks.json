@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "changeId": "chg-0bc4519c-198d-4cc9-b12d-fc49db98dbe5",
-  "revision": 5,
+  "revision": 9,
   "tasks": [
     {
       "id": "T001",
@@ -368,7 +368,7 @@
     {
       "id": "T008",
       "title": "Reconcile a verified change into spec archive",
-      "objective": "Compute and apply archive plan only for accepted scope with baseline conflict checks.",
+      "objective": "Compute and apply a conflict-checked archive plan for accepted scope; expose it as grim-archive and register its contract suite in CI.",
       "requirementIds": [
         "REQ-CORE-007",
         "REQ-KNOW-001"
@@ -377,8 +377,12 @@
         "T007"
       ],
       "writePaths": [
+        "docs/04-command-registry.md",
         "packages/core/**",
         "packages/cli/**",
+        "package-lock.json",
+        "package.json",
+        "scripts/bootstrap/check-registry.ts",
         "tests/archive/**",
         "fixtures/archive/**"
       ],
@@ -401,6 +405,31 @@
         {
           "criterionId": "T008-AC-03",
           "description": "Final integration plan includes accepted delta and archived proposal/design/tasks in one reviewed change; missing acceptance or stale evaluated state blocks archive.",
+          "evidenceType": "automated"
+        },
+        {
+          "criterionId": "T008-AC-04",
+          "description": "The grim-archive executable is registered and its contract suite runs under the approved unit check.",
+          "evidenceType": "automated"
+        },
+        {
+          "criterionId": "T008-AC-05",
+          "description": "The grim-archive CLI and command registry agree on --change and the supplementary acceptance evidence request.",
+          "evidenceType": "automated"
+        },
+        {
+          "criterionId": "T008-AC-06",
+          "description": "The public grim-archive executable declaration matches in package.json and package-lock.json, and the CLI returns documented exit-code classes.",
+          "evidenceType": "automated"
+        },
+        {
+          "criterionId": "T008-AC-07",
+          "description": "Archive apply holds its lock and verified project-root descriptor across Git validation, planning, writes, and recovery; a replaced root or unrelated recovery temp is preserved and reported.",
+          "evidenceType": "automated"
+        },
+        {
+          "criterionId": "T008-AC-08",
+          "description": "Archive validation rejects missing or out-of-window verification timestamps and distinguishes a genuinely absent Git base path from Git read failures; stale-lock cleanup is fenced and stale fences fail closed, while journal and rollback staging checks remain bound to the held root and expected file snapshots.",
           "evidenceType": "automated"
         }
       ]

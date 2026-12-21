@@ -1,0 +1,5 @@
+{
+  "schemaVersion": 1,
+  "policyPreset": "archive-fixture",
+  "configuredCheckIds": ["unit", "contract"]
+}
