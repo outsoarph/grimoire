@@ -17,7 +17,7 @@
 
 Executed during initial preparation: draft change and graph schemas validate (Draft 2020-12 with date-time format checking); all ten unique original task IDs retained, prerequisite graph is acyclic and ordered T001–T010; all 25 normative v0.1 IDs covered exactly once in eight capability deltas, each with scenarios, all tasks reference known IDs, all checks resolve to named proposed check contracts, all 33 then-existing acceptance IDs unique, and candidate paths are relative/non-traversing. Generated task review view matched task IDs and titles. These are structural checks, not executable security/approval enforcement, CI results or product tests.
 
-## Bootstrap review fingerprint
+## Initial bootstrap review fingerprint (revision 9; superseded)
 
 `sha256:702e202192cd0bccbb7628ad67338f25915a5d7ed51dab7c8b26ceaa3e9146d9`
 
@@ -32,3 +32,9 @@ Computes SHA-256 of domain prefix `grimoire:bootstrap-review:v1`, one NUL byte, 
 ## Revision 10 T009 scope authorization
 
 On 2026-12-21, the task owner explicitly authorized revising T009's scope to register the required `golden` check. Revision 10 includes `scripts/bootstrap/check-registry.ts`, its regression test at `tests/bootstrap/check-registry.test.ts`, and the canonical check contract at `docs/bootstrap/001-foundation/check-contract.md`. The registry had marked `golden` unavailable. Revision 10 makes it executable and keeps the workflow on pinned actions with read-only repository permissions.
+
+## Current bootstrap review fingerprint (revision 10)
+
+`sha256:f97c9b682d7e9497bfc39b20e60aa9a1c95ae666cab51c3924c5fbb644c55da7`
+
+This supersedes the revision 9 fingerprint above and identifies the bound inputs in `review-manifest.json` after the authorized T009 scope update.
