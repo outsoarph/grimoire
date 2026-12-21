@@ -9,6 +9,10 @@ test("registry resolves only fixed approved IDs and bounded argv", () => {
   assert.equal(getCheck("bootstrap-ci")?.state, "executable");
   assert.equal(getCheck("unit")?.state, "executable");
   assert.equal(getCheck("contract")?.state, "executable");
+  assert.deepEqual(getCheck("golden"), {
+    state: "executable",
+    steps: [{ argv: ["--test", "tests/e2e/golden.test.ts"], timeoutMs: 240_000 }],
+  });
   const unit = getCheck("unit");
   assert.equal(unit?.state === "executable" && unit.steps.some(step => step.argv.includes("tests/skills/skill-installer.test.ts")), true);
   for (const id of ["__proto__", "constructor", "curl", "unit;echo injected"]) {
@@ -17,14 +21,14 @@ test("registry resolves only fixed approved IDs and bounded argv", () => {
   for (const check of CHECKS.values()) {
     if (check.state === "executable") {
       for (const step of check.steps) {
-        assert.ok(step.timeoutMs > 0 && step.timeoutMs <= 30_000);
+        assert.ok(step.timeoutMs > 0 && step.timeoutMs <= (check === getCheck("golden") ? 300_000 : 30_000));
         assert.ok(step.argv.every(arg => !arg.includes(";")));
       }
     }
   }
 });
 test("manual and unavailable checks do not masquerade as passing", () => {
-  for (const id of ["doc-review", "golden", "runtime-smoke"]) {
+  for (const id of ["doc-review", "runtime-smoke"]) {
     const result = spawnSync(process.execPath, [cli, id], { encoding: "utf8", timeout: 10_000 });
     assert.equal(result.status, 3);
     assert.equal(JSON.parse(result.stdout).status, "not-run");

@@ -1,14 +1,14 @@
-# Foundation check contract · revision 2
+# Foundation check contract · revision 3
 
-This is a reviewed-check design, not a runnable registry or passing CI result. T001 must materialize the actual check definitions after the chosen toolchain is approved, using pinned commands and reviewed argv/timeout policies. Executable checks must never be taken from issue text. Required check failures, unavailable or missing results block readiness.
+This check contract defines trusted IDs and evidence expectations. Executable commands and bounded timeouts are registered in `scripts/bootstrap/check-registry.ts`, with registry regression tests. Registry availability does not mean a check passed: required evidence must come from a fresh run on the evaluated commit. Executable checks must never be taken from issue text. Required check failures, unavailable or missing results block readiness.
 
 | ID | Required evidence / timing |
 |---|---|
 | doc-review | Authorized human review of exact artifact, scope, ADR, provenance and acceptance; no automated self-approval. |
-| bootstrap-ci | T001 introduces and runs a deterministic synthetic baseline fixture validator with positive and negative cases, full-SHA-pinned actions, read-only token and no privileged fork workflow. Verify actual named check and have administrator require it on main before T002. |
-| unit | Reviewed local deterministic unit checks for selected stack; regression and negative cases; configure actual trusted argv and bounded timeout in T001, extend alongside core code. T004 adds the skill installer regression suite to the registered `unit` argv. |
-| contract | Reviewed schema/port/fixture checks using synthetic data; validate actual IDs, graph, policy, path and output contracts where relevant. |
-| golden | End-to-end local positive and negative golden check; T009 extends trusted CI. |
+| bootstrap-ci | Existing deterministic baseline validation with positive and negative fixtures, full-SHA-pinned actions, read-only token and no privileged fork workflow. Keep the named check required on main. |
+| unit | Registered deterministic regression and negative tests with fixed argv and bounded timeouts. The registry includes the skill installer and archive suites. |
+| contract | Synthetic schema, port, fixture, graph, policy, path and output contract checks. T009 adds an independent job for the registered contract check. |
+| golden | T009 runs the executable local golden suite for synthetic greenfield/brownfield, invalid, stale and safe failure cases on the exact evaluated head through read-only CI. |
 | runtime-smoke | Configured authorized disposable real-runtime smoke; capability evidence, bounded execution and receipt. If unavailable, record not-run/blocked; no compatibility claim or unreviewed mandatory-check waiver. |
 
-After T001, recompute bound scope and policy, review actual executable registry and required check configuration, approve new revision if any bound file changes. Existing initial structural review is not a substitute for the new CI or runtime validation. Protect review and merge from automated agents.
+When bound check definitions, scope or policy change, recompute and review the manifest before work proceeds. A structural artifact review is not a substitute for fresh CI or runtime validation. Protect review and merge from automated agents.

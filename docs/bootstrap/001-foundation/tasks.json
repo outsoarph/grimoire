@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "changeId": "chg-0bc4519c-198d-4cc9-b12d-fc49db98dbe5",
-  "revision": 9,
+  "revision": 10,
   "tasks": [
     {
       "id": "T001",
@@ -453,9 +453,12 @@
         "T008"
       ],
       "writePaths": [
+        ".github/workflows/**",
+        "docs/bootstrap/001-foundation/check-contract.md",
         "fixtures/**",
-        "tests/e2e/**",
-        ".github/workflows/**"
+        "scripts/bootstrap/check-registry.ts",
+        "tests/bootstrap/check-registry.test.ts",
+        "tests/e2e/**"
       ],
       "risk": "high",
       "checks": [

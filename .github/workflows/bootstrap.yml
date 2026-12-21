@@ -33,3 +33,43 @@ jobs:
         run: node --test tests/scaffold/*.test.ts
       - name: Show positive and negative fixture receipts
         run: node --test tests/bootstrap/bootstrap-contract.test.ts
+  contract:
+    name: contract
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check out evaluated commit
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Set up reviewed Node version
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24.24.0'
+          package-manager-cache: false
+          check-latest: false
+      - name: Record evaluated ref
+        run: git rev-parse HEAD
+      - name: Run registered contract check
+        run: node scripts/bootstrap/grim-check.ts contract
+  golden:
+    name: golden
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check out evaluated commit
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Set up reviewed Node version
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24.24.0'
+          package-manager-cache: false
+          check-latest: false
+      - name: Record evaluated ref
+        run: git rev-parse HEAD
+      - name: Run registered golden check
+        run: node scripts/bootstrap/grim-check.ts golden
