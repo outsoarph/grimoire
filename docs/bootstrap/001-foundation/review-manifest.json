@@ -3,8 +3,8 @@
   "purpose": "grimoire:bootstrap-review:v1",
   "baseCommit": "3874d70c9b23817731079027d122b88bf13a7f17",
   "changeId": "chg-0bc4519c-198d-4cc9-b12d-fc49db98dbe5",
-  "revision": 9,
-  "digest": "sha256:e943fbd4ef3c7f78bb0ef1000152f1b6b754d01618e79638d2b4addecd7374cc",
+  "revision": 10,
+  "digest": "sha256:f97c9b682d7e9497bfc39b20e60aa9a1c95ae666cab51c3924c5fbb644c55da7",
   "paths": [
     {
       "path": "CONSTITUTION.md",
@@ -40,11 +40,11 @@
     },
     {
       "path": "docs/bootstrap/001-foundation/change.json",
-      "sha256": "3a3d1caaa3b2561001938174882c60ac7f1a62ea071c451fb13e44e13cc12c96"
+      "sha256": "3414320bf398fecc5a09d2f5cb74416011eb9adf01cd65c0aa0d28dde146c6fe"
     },
     {
       "path": "docs/bootstrap/001-foundation/check-contract.md",
-      "sha256": "11ac23e3c078b1ef50392c5d95f3c895146960582cbc9c48e0317329c56195f8"
+      "sha256": "398e6e00d194c0a1391a7b7c981baeede982cf3e45904f87cc27c8b27058e404"
     },
     {
       "path": "docs/bootstrap/001-foundation/design.md",
@@ -52,11 +52,11 @@
     },
     {
       "path": "docs/bootstrap/001-foundation/plan.md",
-      "sha256": "1176fb85dd848188c41632dda906bf443d13057817f7ae9e64576f8b1f346e67"
+      "sha256": "26bb4cfc2b9423a2f7f039dbcd3fcedd712f92d8013ca844935c92fa97663693"
     },
     {
       "path": "docs/bootstrap/001-foundation/proposal.md",
-      "sha256": "10fa19dfc72055eea97a5042f0a6ef8ceab9ed699f213aef4df880c1f5c50b9e"
+      "sha256": "11c268a1940c4936ebd45a44618b858fab2e69d65a77cc59970f1a059ea61aaf"
     },
     {
       "path": "docs/bootstrap/001-foundation/specs/cli/delta.md",
@@ -92,7 +92,7 @@
     },
     {
       "path": "docs/bootstrap/001-foundation/tasks.json",
-      "sha256": "423abf626a696dee439890a6cffa768dc6ff337a76ba29ffc6caa19ec17acc6b"
+      "sha256": "ce12c5607123e798b963fb90e44654509ef73353ace0beccb71ac4aa2c50ea17"
     },
     {
       "path": "docs/decisions/ADR-0001-baseline.md",
@@ -136,7 +136,7 @@
     },
     {
       "path": "scripts/bootstrap/check-registry.ts",
-      "sha256": "d3685978909b52fa00514ecdad9ed09c82810f7874c325ca6cc7234806170589"
+      "sha256": "cf194d73bf584046b68ba1051946ce4d890cb2ea8910b1a54f900bae899156d1"
     },
     {
       "path": "templates/github/labels.json",

@@ -28,3 +28,7 @@ Computes SHA-256 of domain prefix `grimoire:bootstrap-review:v1`, one NUL byte, 
 - Owner acceptance of the foundation proposal, requirement deltas, task DAG and design constraints for v0.1 only.
 - Independent approving review and protected merge. Do not create implementation issues from an unmerged revision.
 - Approve high-risk task T001 separately before implementation; select tech/registry from actual spike evidence; explicitly authorize high-risk T002 at the updated bound scope and independently review workflow changes against CI policy.
+
+## Revision 10 T009 scope authorization
+
+On 2026-12-21, the task owner explicitly authorized revising T009's scope to register the required `golden` check. Revision 10 includes `scripts/bootstrap/check-registry.ts`, its regression test at `tests/bootstrap/check-registry.test.ts`, and the canonical check contract at `docs/bootstrap/001-foundation/check-contract.md`. The registry had marked `golden` unavailable. Revision 10 makes it executable and keeps the workflow on pinned actions with read-only repository permissions.

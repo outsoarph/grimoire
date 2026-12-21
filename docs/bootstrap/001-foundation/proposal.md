@@ -1,6 +1,6 @@
 # Proposed first change — Grimoire local foundation
 
-**Revision 9 · Awaiting owner-reviewed approval.** Change ID: `chg-0bc4519c-198d-4cc9-b12d-fc49db98dbe5`. Base and scope are bound by [change.json](change.json). This is a proposed engineering baseline, not shipped functionality or permission to execute agents.
+**Revision 10 · T009 scope update authorized by the task owner on 2026-12-21.** Change ID: `chg-0bc4519c-198d-4cc9-b12d-fc49db98dbe5`. Base and scope are bound by [change.json](change.json). This is a proposed engineering baseline, not shipped functionality or permission to execute agents.
 
 ## Objective
 

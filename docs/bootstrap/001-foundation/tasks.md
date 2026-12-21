@@ -1,6 +1,6 @@
 # Generated task review view
 
-Change: `chg-0bc4519c-198d-4cc9-b12d-fc49db98dbe5` · Revision 9
+Change: `chg-0bc4519c-198d-4cc9-b12d-fc49db98dbe5` · Revision 10
 
 > Derived from tasks.json. This view is not approval or execution authority; readiness is derived from validated scope, policy, approved refs and prerequisite evidence.
 
@@ -143,7 +143,7 @@ Extend the existing trusted baseline CI with the synthetic greenfield/brownfield
 - Requirements: REQ-CLI-001, REQ-CLI-002, REQ-CORE-001, REQ-CORE-003, REQ-EXEC-001, REQ-GOV-001, REQ-KNOW-001, REQ-PORT-001, REQ-QA-001
 - Dependencies: T008
 - Risk: high
-- Write scope: `fixtures/**`, `tests/e2e/**`, `.github/workflows/**`
+- Write scope: `.github/workflows/**`, `docs/bootstrap/001-foundation/check-contract.md`, `fixtures/**`, `scripts/bootstrap/check-registry.ts`, `tests/bootstrap/check-registry.test.ts`, `tests/e2e/**`
 - Checks: contract, golden
 
 Acceptance:
