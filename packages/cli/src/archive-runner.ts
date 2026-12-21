@@ -8,6 +8,7 @@ import {
   type ArchivePlan,
   type ArchivePlanRequest,
   type ArchiveTransactionContext,
+  type VerifiedArchiveBaseSnapshots,
 } from "../../core/src/archive.ts";
 import { loadChange } from "../../core/src/artifacts.ts";
 import type { SecureProjectRoot } from "../../core/src/secure-fs.ts";
@@ -42,7 +43,10 @@ function git(root: string, args: readonly string[], transaction?: ArchiveTransac
   return result;
 }
 
-function validateCurrentState(request: ArchivePlanRequest, transaction?: ArchiveTransactionContext): string {
+function validateCurrentState(request: ArchivePlanRequest, transaction?: ArchiveTransactionContext): {
+  currentCommit: string;
+  baseSnapshots: VerifiedArchiveBaseSnapshots;
+} {
   const stableRoot: SecureProjectRoot | undefined = transaction
     ? archiveTransactionRootHandle(request.root, transaction)
     : undefined;
@@ -64,10 +68,17 @@ function validateCurrentState(request: ArchivePlanRequest, transaction?: Archive
     throw new ArchiveRunnerError("ARCHIVE_BASE_INVALID: The approved change has no valid base commit.");
   }
   const ancestry = git(request.root, ["merge-base", "--is-ancestor", baseCommit, currentCommit], transaction);
-  if (ancestry.error || ancestry.status !== 0) {
+  if (ancestry.error || ancestry.status === null) {
+    throw new ArchiveRunnerError("GIT_STATE_UNAVAILABLE: Git could not verify the approved base ancestry.");
+  }
+  if (ancestry.status === 1) {
     throw new ArchiveRunnerError("ARCHIVE_BASE_STALE: The approved base is not an ancestor of the evaluated ref.");
   }
+  if (ancestry.status !== 0) {
+    throw new ArchiveRunnerError("GIT_STATE_UNAVAILABLE: Git could not verify the approved base ancestry.");
+  }
 
+  const baseSnapshots = new Map<string, Readonly<{ commit: string; content: string | null }>>();
   for (const target of request.specTargets) {
     const snapshot = target.baseSnapshot;
     const path = archiveSpecPathForCapability(target.capability);
@@ -83,25 +94,31 @@ function validateCurrentState(request: ArchivePlanRequest, transaction?: Archive
           throw new ArchiveRunnerError("GIT_STATE_UNAVAILABLE: Git could not confirm that the approved base path is absent.");
         }
       }
+      baseSnapshots.set(path, { commit: baseCommit, content: null });
     } else if (show.error || show.status !== 0 || show.stdout !== snapshot.content) {
       throw new ArchiveRunnerError("ARCHIVE_BASE_INVALID: Capability snapshot does not match the approved Git base.");
+    } else {
+      baseSnapshots.set(path, { commit: baseCommit, content: show.stdout });
     }
   }
-  return currentCommit;
+  return { currentCommit, baseSnapshots: baseSnapshots as unknown as VerifiedArchiveBaseSnapshots };
 }
 
 /** Validate Git's exact evaluated state before preparing or applying the final integration plan. */
 export function runArchive(request: ArchivePlanRequest, dryRun = true): ArchiveRunnerResult {
   if (dryRun) {
-    validateCurrentState(request);
-    const plan = planArchive(request);
+    const validated = validateCurrentState(request);
+    const plan = planArchive(request, validated.baseSnapshots);
     return { state: "planned", plan, appliedPaths: [], message: "Archive plan validated; no files were written." };
   }
   return withArchiveTransaction(request.root, transaction => {
-    validateCurrentState(request, transaction);
-    const plan = planArchive(request, transaction);
-    validateCurrentState(request, transaction);
-    const applied = applyArchivePlan(request, plan, transaction);
+    const validated = validateCurrentState(request, transaction);
+    const plan = planArchive(request, validated.baseSnapshots, transaction);
+    const confirmed = validateCurrentState(request, transaction);
+    if (JSON.stringify([...confirmed.baseSnapshots]) !== JSON.stringify([...validated.baseSnapshots])) {
+      throw new ArchiveRunnerError("ARCHIVE_BASE_STALE: The approved base snapshot changed during archive planning.");
+    }
+    const applied = applyArchivePlan(request, plan, validated.baseSnapshots, transaction);
     return { state: "applied", plan, appliedPaths: applied.applied, message: "Archive plan applied to the current worktree." };
   });
 }

@@ -5,18 +5,20 @@ import fs from "node:fs";
 import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { syncBuiltinESMExports } from "node:module";
 import { hostname, tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import test from "node:test";
 import { createScopeApproval, type ApprovalEvaluationContext } from "../../packages/core/src/approval.ts";
 import { loadChange, type ChangeBundlePaths } from "../../packages/core/src/artifacts.ts";
 import {
-  applyArchivePlan,
+  applyArchivePlan as applyArchivePlanCore,
   archiveSpecPathForCapability,
-  planArchive,
+  planArchive as planArchiveCore,
   recoverArchiveTransaction,
   withArchiveTransaction,
   type ArchivePlanRequest,
   type ArchiveTransactionJournal,
+  type ArchiveTransactionContext,
+  type VerifiedArchiveBaseSnapshots,
 } from "../../packages/core/src/archive.ts";
 import { runArchive } from "../../packages/cli/src/archive-runner.ts";
 import type { VerificationReport } from "../../packages/core/src/verification.ts";
@@ -157,6 +159,18 @@ function createRequest(root: string, opts: { currentCommit?: string; baseCommit?
   };
 }
 
+function fixtureVerifiedBaseSnapshots(request: ArchivePlanRequest): VerifiedArchiveBaseSnapshots {
+  return new Map(request.specTargets.map(target => [archiveSpecPathForCapability(target.capability), target.baseSnapshot])) as unknown as VerifiedArchiveBaseSnapshots;
+}
+
+function planArchive(request: ArchivePlanRequest, transaction?: ArchiveTransactionContext) {
+  return planArchiveCore(request, fixtureVerifiedBaseSnapshots(request), transaction);
+}
+
+function applyArchivePlan(request: ArchivePlanRequest, plan: ReturnType<typeof planArchive>, transaction?: ArchiveTransactionContext) {
+  return applyArchivePlanCore(request, plan, fixtureVerifiedBaseSnapshots(request), transaction);
+}
+
 function withFixture<T>(run: (root: string) => T): T {
   const temp = mkdtempSync(join(tmpdir(), "grimoire-archive-"));
   const root = join(temp, "repo");
@@ -168,6 +182,17 @@ function withFixture<T>(run: (root: string) => T): T {
   } finally {
     rmSync(temp, { recursive: true, force: true });
   }
+}
+
+function afterIdentity(path: string): { afterDev: string; afterIno: string } {
+  const stat = statSync(path, { bigint: true });
+  return { afterDev: stat.dev.toString(), afterIno: stat.ino.toString() };
+}
+
+function writeStagedFile(path: string, content: string | Buffer, mode = 0o644): { afterDev: string; afterIno: string } {
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, content, { mode });
+  return afterIdentity(path);
 }
 
 test("archive planning is nonmutating and includes spec, history, evidence, and source artifacts in one plan", () => {
@@ -186,6 +211,14 @@ test("archive planning is nonmutating and includes spec, history, evidence, and 
     assert.ok(plan.writes.some(write => write.path.endsWith("/evidence/T001.json")));
     assert.ok(plan.writes.some(write => write.path.endsWith("/acceptance.json")));
     assert.ok(plan.integrationFiles.includes(".grimoire/specs/core/spec.md"));
+  });
+});
+
+test("the exported archive planner rejects unverified caller-supplied base snapshots", () => {
+  withFixture(root => {
+    const request = createRequest(root);
+    const unverifiedPlanner = planArchiveCore as unknown as (input: ArchivePlanRequest) => unknown;
+    assert.throws(() => unverifiedPlanner(request), /ARCHIVE_BASE_INVALID/);
   });
 });
 
@@ -331,6 +364,38 @@ test("missing acceptance evidence and invalid redacted logs block the archive", 
   });
 });
 
+test("manual acceptance evidence rejects credentials in reference strings", () => {
+  withFixture(root => {
+    const seed = createRequest(root);
+    const taskGraphPath = join(root, seed.paths.taskGraph);
+    const taskGraph = JSON.parse(readFileSync(taskGraphPath, "utf8")) as {
+      tasks: Array<{ acceptance: Array<{ criterionId: string; evidenceType: string }> }>;
+    };
+    const criterion = taskGraph.tasks[0].acceptance[0];
+    assert.ok(criterion);
+    criterion.evidenceType = "manual";
+    writeFileSync(taskGraphPath, JSON.stringify(taskGraph, null, 2) + "\n");
+
+    const request = createRequest(root);
+    const report = request.verificationReports.find(item => item.acceptanceCriteria.some(value => value.criterionId === criterion.criterionId));
+    assert.ok(report);
+    const mutableReport = report as unknown as {
+      acceptanceCriteria: Array<{ criterionId: string; evidenceType: string }>;
+      acceptanceEvidence: Array<{ criterionId: string; evidenceType: string; evidenceRefs: string[] }>;
+    };
+    for (const item of mutableReport.acceptanceCriteria) {
+      if (item.criterionId === criterion.criterionId) item.evidenceType = "manual";
+    }
+    for (const item of mutableReport.acceptanceEvidence) {
+      if (item.criterionId === criterion.criterionId) {
+        item.evidenceType = "manual";
+        item.evidenceRefs = ["manual:password=leaked-value"];
+      }
+    }
+    assert.throws(() => planArchive(request), /ARCHIVE_ACCEPTANCE_INVALID/);
+  });
+});
+
 test("archived verification evidence omits unrecognized top-level and nested fields", () => {
   withFixture(root => {
     const request = structuredClone(createRequest(root)) as ArchivePlanRequest;
@@ -355,6 +420,11 @@ test("archive recovery rolls back an interrupted partial update from its durable
     const before = readFileSync(absolutePath);
     const after = Buffer.from("Simulated archive write before process interruption.\n");
     const transactionId = "11111111-1111-4111-8111-111111111111";
+    const stagedDirectory = join(root, ".grimoire/changes/archive/chg-22222222-2222-4222-8222-222222222222");
+    const stagedPath = join(stagedDirectory, ".grim-archive-" + transactionId + "-2.tmp");
+    writeFileSync(absolutePath, after);
+    const specAfterIdentity = afterIdentity(absolutePath);
+    const proposalStageIdentity = writeStagedFile(stagedPath, "Archived proposal.\n");
     const journal: ArchiveTransactionJournal = {
       schemaVersion: 1,
       transactionId,
@@ -366,6 +436,7 @@ test("archive recovery rolls back an interrupted partial update from its durable
         beforeMode: statSync(absolutePath).mode & 0o777,
         afterSha256: createHash("sha256").update(after).digest("hex"),
         afterMode: statSync(absolutePath).mode & 0o777,
+        ...specAfterIdentity,
         temporaryPath: ".grimoire/specs/core/.grim-archive-" + transactionId + "-1.tmp",
       }, {
         path: ".grimoire/changes/archive/chg-22222222-2222-4222-8222-222222222222/proposal.md",
@@ -374,14 +445,10 @@ test("archive recovery rolls back an interrupted partial update from its durable
         beforeMode: null,
         afterSha256: createHash("sha256").update("Archived proposal.\n").digest("hex"),
         afterMode: 0o644,
+        ...proposalStageIdentity,
         temporaryPath: ".grimoire/changes/archive/chg-22222222-2222-4222-8222-222222222222/.grim-archive-" + transactionId + "-2.tmp",
       }],
     };
-    writeFileSync(absolutePath, after);
-    const stagedDirectory = join(root, ".grimoire/changes/archive/chg-22222222-2222-4222-8222-222222222222");
-    mkdirSync(stagedDirectory, { recursive: true });
-    const stagedPath = join(stagedDirectory, ".grim-archive-" + transactionId + "-2.tmp");
-    writeFileSync(stagedPath, "Archived proposal.\n");
     writeFileSync(join(root, ".grimoire/.grim-archive-transaction.json"), JSON.stringify(journal));
 
     assert.equal(recoverArchiveTransaction(root), "rolled-back");
@@ -399,6 +466,9 @@ test("archive recovery leaves a concurrent destination change intact and reports
     const after = Buffer.from("Planned archive write.\n");
     const concurrent = Buffer.from("Concurrent user edit.\n");
     const transactionId = "22222222-2222-4222-8222-222222222222";
+    const stagePath = join(root, ".grimoire/specs/core/.grim-archive-" + transactionId + "-1.tmp");
+    const stagedIdentity = writeStagedFile(stagePath, after, statSync(absolutePath).mode & 0o777);
+    writeFileSync(absolutePath, concurrent);
     const journal: ArchiveTransactionJournal = {
       schemaVersion: 1,
       transactionId,
@@ -410,15 +480,51 @@ test("archive recovery leaves a concurrent destination change intact and reports
         beforeMode: statSync(absolutePath).mode & 0o777,
         afterSha256: createHash("sha256").update(after).digest("hex"),
         afterMode: statSync(absolutePath).mode & 0o777,
+        ...stagedIdentity,
         temporaryPath: ".grimoire/specs/core/.grim-archive-" + transactionId + "-1.tmp",
       }],
     };
-    writeFileSync(absolutePath, concurrent);
     writeFileSync(join(root, ".grimoire/.grim-archive-transaction.json"), JSON.stringify(journal));
 
     assert.throws(() => recoverArchiveTransaction(root), /ARCHIVE_RECOVERY_CONFLICT/);
     assert.deepEqual(readFileSync(absolutePath), concurrent);
     assert.equal(existsSync(join(root, ".grimoire/.grim-archive-transaction.json")), true);
+  });
+});
+
+test("archive recovery rejects a same-content destination replacement", () => {
+  withFixture(root => {
+    const path = archiveSpecPathForCapability("core");
+    const absolutePath = join(root, path);
+    const before = readFileSync(absolutePath);
+    const after = Buffer.from("Planned archive write.\n");
+    const transactionId = "88888888-8888-4888-8888-888888888888";
+    const expectedIdentityPath = join(root, ".grimoire/specs/core/.expected-archive-after");
+    const expectedIdentity = writeStagedFile(expectedIdentityPath, after, statSync(absolutePath).mode & 0o777);
+    const replacementPath = join(root, ".grimoire/specs/core/.replacement-archive-after");
+    writeStagedFile(replacementPath, after, statSync(absolutePath).mode & 0o777);
+    renameSync(replacementPath, absolutePath);
+    const journal: ArchiveTransactionJournal = {
+      schemaVersion: 1,
+      transactionId,
+      changeId: "chg-22222222-2222-4222-8222-222222222222",
+      writes: [{
+        path,
+        beforeSha256: createHash("sha256").update(before).digest("hex"),
+        beforeContentBase64: before.toString("base64"),
+        beforeMode: statSync(expectedIdentityPath).mode & 0o777,
+        afterSha256: createHash("sha256").update(after).digest("hex"),
+        afterMode: statSync(absolutePath).mode & 0o777,
+        ...expectedIdentity,
+        temporaryPath: ".grimoire/specs/core/.grim-archive-" + transactionId + "-1.tmp",
+      }],
+    };
+    const journalPath = join(root, ".grimoire/.grim-archive-transaction.json");
+    writeFileSync(journalPath, JSON.stringify(journal));
+
+    assert.throws(() => recoverArchiveTransaction(root), /ARCHIVE_RECOVERY_CONFLICT/);
+    assert.deepEqual(readFileSync(absolutePath), after);
+    assert.equal(existsSync(journalPath), true);
   });
 });
 
@@ -429,6 +535,8 @@ test("archive recovery preserves an unrelated file at a staged temp path", () =>
     const before = readFileSync(absolutePath);
     const after = Buffer.from("Planned archive write.\n");
     const transactionId = "44444444-4444-4444-8444-444444444444";
+    const expectedIdentityPath = join(root, ".grimoire/specs/core/.expected-archive-stage");
+    const expectedIdentity = writeStagedFile(expectedIdentityPath, after, statSync(absolutePath).mode & 0o777);
     const journal: ArchiveTransactionJournal = {
       schemaVersion: 1,
       transactionId,
@@ -440,16 +548,17 @@ test("archive recovery preserves an unrelated file at a staged temp path", () =>
         beforeMode: statSync(absolutePath).mode & 0o777,
         afterSha256: createHash("sha256").update(after).digest("hex"),
         afterMode: statSync(absolutePath).mode & 0o777,
+        ...expectedIdentity,
         temporaryPath: ".grimoire/specs/core/.grim-archive-" + transactionId + "-1.tmp",
       }],
     };
     const stagedPath = join(root, journal.writes[0].temporaryPath);
-    const concurrent = Buffer.from("Unrelated temporary file.\n");
-    writeFileSync(stagedPath, concurrent);
+    writeFileSync(stagedPath, after, { mode: statSync(absolutePath).mode & 0o777 });
+    const unrelated = readFileSync(stagedPath);
     writeFileSync(join(root, ".grimoire/.grim-archive-transaction.json"), JSON.stringify(journal));
 
     assert.throws(() => recoverArchiveTransaction(root), /ARCHIVE_RECOVERY_CONFLICT/);
-    assert.deepEqual(readFileSync(stagedPath), concurrent);
+    assert.deepEqual(readFileSync(stagedPath), unrelated);
     assert.equal(existsSync(join(root, ".grimoire/.grim-archive-transaction.json")), true);
   });
 });
@@ -461,6 +570,8 @@ test("archive recovery restores and reports a journal changed during cleanup", (
     const before = readFileSync(absolutePath);
     const after = Buffer.from("Already applied archive write.\n");
     const transactionId = "55555555-5555-4555-8555-555555555555";
+    writeFileSync(absolutePath, after);
+    const appliedIdentity = afterIdentity(absolutePath);
     const journal: ArchiveTransactionJournal = {
       schemaVersion: 1,
       transactionId,
@@ -472,11 +583,11 @@ test("archive recovery restores and reports a journal changed during cleanup", (
         beforeMode: statSync(absolutePath).mode & 0o777,
         afterSha256: createHash("sha256").update(after).digest("hex"),
         afterMode: statSync(absolutePath).mode & 0o777,
+        ...appliedIdentity,
         temporaryPath: ".grimoire/specs/core/.grim-archive-" + transactionId + "-1.tmp",
       }],
     };
     const journalPath = join(root, ".grimoire/.grim-archive-transaction.json");
-    writeFileSync(absolutePath, after);
     writeFileSync(journalPath, JSON.stringify(journal));
     const originalUnlink = fs.unlinkSync;
     fs.unlinkSync = ((path: fs.PathLike) => {
@@ -504,6 +615,8 @@ test("archive recovery restores a journal interrupted during cleanup", () => {
     const before = readFileSync(absolutePath);
     const after = Buffer.from("Applied before interrupted journal cleanup.\n");
     const transactionId = "66666666-6666-4666-8666-666666666666";
+    writeFileSync(absolutePath, after);
+    const appliedIdentity = afterIdentity(absolutePath);
     const journal: ArchiveTransactionJournal = {
       schemaVersion: 1,
       transactionId,
@@ -515,11 +628,11 @@ test("archive recovery restores a journal interrupted during cleanup", () => {
         beforeMode: statSync(absolutePath).mode & 0o777,
         afterSha256: createHash("sha256").update(after).digest("hex"),
         afterMode: statSync(absolutePath).mode & 0o777,
+        ...appliedIdentity,
         temporaryPath: ".grimoire/specs/core/.grim-archive-" + transactionId + "-1.tmp",
       }],
     };
     const pendingPath = join(root, ".grimoire/.grim-archive-transaction.json.remove");
-    writeFileSync(absolutePath, after);
     writeFileSync(pendingPath, JSON.stringify(journal));
 
     assert.equal(recoverArchiveTransaction(root), "completed");
@@ -537,6 +650,11 @@ test("archive recovery rejects a rollback staging file changed before replacemen
     const after = Buffer.from("Planned archive write before rollback.\n");
     const tampered = Buffer.from("Different rollback bytes.\n");
     const transactionId = "77777777-7777-4777-8777-777777777777";
+    writeFileSync(absolutePath, after);
+    const appliedIdentity = afterIdentity(absolutePath);
+    const proposalPath = ".grimoire/changes/archive/chg-22222222-2222-4222-8222-222222222222/proposal.md";
+    const proposalStagePath = join(root, dirname(proposalPath), ".grim-archive-" + transactionId + "-2.tmp");
+    const proposalStageIdentity = writeStagedFile(proposalStagePath, "Archived proposal.\n");
     const journal: ArchiveTransactionJournal = {
       schemaVersion: 1,
       transactionId,
@@ -548,26 +666,29 @@ test("archive recovery rejects a rollback staging file changed before replacemen
         beforeMode: statSync(absolutePath).mode & 0o777,
         afterSha256: createHash("sha256").update(after).digest("hex"),
         afterMode: statSync(absolutePath).mode & 0o777,
+        ...appliedIdentity,
         temporaryPath: ".grimoire/specs/core/.grim-archive-" + transactionId + "-1.tmp",
       }, {
-        path: ".grimoire/changes/archive/chg-22222222-2222-4222-8222-222222222222/proposal.md",
+        path: proposalPath,
         beforeSha256: null,
         beforeContentBase64: null,
         beforeMode: null,
         afterSha256: createHash("sha256").update("Archived proposal.\n").digest("hex"),
         afterMode: 0o644,
+        ...proposalStageIdentity,
         temporaryPath: ".grimoire/changes/archive/chg-22222222-2222-4222-8222-222222222222/.grim-archive-" + transactionId + "-2.tmp",
       }],
     };
     const journalPath = join(root, ".grimoire/.grim-archive-transaction.json");
-    writeFileSync(absolutePath, after);
     writeFileSync(journalPath, JSON.stringify(journal));
     const originalLstat = fs.lstatSync;
     let changed = false;
+    let rollbackStagePath = "";
     fs.lstatSync = ((...args: Parameters<typeof fs.lstatSync>) => {
       const target = args[0];
       if (!changed && String(target).endsWith(".rollback.tmp")) {
         changed = true;
+        rollbackStagePath = join(dirname(absolutePath), String(target).split("/").at(-1)!);
         writeFileSync(target, tampered);
       }
       return originalLstat(...args);
@@ -581,7 +702,7 @@ test("archive recovery rejects a rollback staging file changed before replacemen
     }
     assert.equal(changed, true);
     assert.deepEqual(readFileSync(absolutePath), after);
-    assert.deepEqual(readFileSync(join(root, journal.writes[0].temporaryPath.replace(/\.tmp$/, ".rollback.tmp"))), tampered);
+    assert.deepEqual(readFileSync(rollbackStagePath), tampered);
     assert.equal(existsSync(journalPath), true);
   });
 });
@@ -650,18 +771,22 @@ test("CLI adapter checks the real Git ref and base snapshot before dry-run or ap
         const target = join(root, write.path);
         const exists = existsSync(target);
         const before = exists ? readFileSync(target) : null;
+        const mode = exists ? statSync(target).mode & 0o777 : 0o644;
+        const temporaryPath = write.path.slice(0, write.path.lastIndexOf("/") + 1) + ".grim-archive-" + transactionId + "-" + String(index + 1) + ".tmp";
+        const stageIdentity = writeStagedFile(join(root, temporaryPath), write.content, mode);
+        if (index === interruptedSpecIndex) renameSync(join(root, temporaryPath), target);
         return {
           path: write.path,
           beforeSha256: before ? createHash("sha256").update(before).digest("hex") : null,
           beforeContentBase64: before ? before.toString("base64") : null,
-          beforeMode: exists ? statSync(target).mode & 0o777 : null,
+          beforeMode: exists ? mode : null,
           afterSha256: write.contentSha256,
-          afterMode: exists ? statSync(target).mode & 0o777 : 0o644,
-          temporaryPath: write.path.slice(0, write.path.lastIndexOf("/") + 1) + ".grim-archive-" + transactionId + "-" + String(index + 1) + ".tmp",
+          afterMode: mode,
+          ...stageIdentity,
+          temporaryPath,
         };
       }),
     };
-    writeFileSync(join(root, preview.plan.writes[interruptedSpecIndex].path), preview.plan.writes[interruptedSpecIndex].content);
     writeFileSync(join(root, ".grimoire/.grim-archive-transaction.json"), JSON.stringify(journal));
     const wrapperDirectory = join(root, "..", "git-wrapper");
     mkdirSync(wrapperDirectory);
@@ -727,6 +852,39 @@ test("CLI adapter distinguishes an absent base path from a Git read failure", ()
       process.env.PATH = wrapperDirectory + ":" + (previousPath ?? "");
       process.env.GRIM_ARCHIVE_TEST_REAL_GIT = realGit;
       assert.throws(() => runArchive({ ...request, specTargets }, true), /GIT_STATE_UNAVAILABLE/);
+    } finally {
+      if (previousPath === undefined) delete process.env.PATH; else process.env.PATH = previousPath;
+      if (previousRealGit === undefined) delete process.env.GRIM_ARCHIVE_TEST_REAL_GIT; else process.env.GRIM_ARCHIVE_TEST_REAL_GIT = previousRealGit;
+    }
+  });
+});
+
+test("CLI adapter classifies merge-base failures other than status 1 as unavailable Git state", () => {
+  withFixture(root => {
+    execFileSync("git", ["-C", root, "init", "-q"]);
+    execFileSync("git", ["-C", root, "add", "."]);
+    execFileSync("git", ["-C", root, "-c", "user.name=Archive Test", "-c", "user.email=archive@example.invalid", "commit", "-qm", "approved baseline"]);
+    const actualBase = execFileSync("git", ["-C", root, "rev-parse", "HEAD"], { encoding: "utf8" }).trim();
+    const changePath = join(root, fixture, "change.json");
+    const change = JSON.parse(readFileSync(changePath, "utf8")) as Record<string, unknown>;
+    change.baseCommit = actualBase;
+    writeFileSync(changePath, JSON.stringify(change, null, 2) + "\n");
+    execFileSync("git", ["-C", root, "add", "."]);
+    execFileSync("git", ["-C", root, "-c", "user.name=Archive Test", "-c", "user.email=archive@example.invalid", "commit", "-qm", "accepted change"]);
+    const actualHead = execFileSync("git", ["-C", root, "rev-parse", "HEAD"], { encoding: "utf8" }).trim();
+    const request = createRequest(root, { baseCommit: actualBase, currentCommit: actualHead });
+    const wrapperDirectory = join(root, "..", "git-merge-base-failure-wrapper");
+    mkdirSync(wrapperDirectory);
+    const realGit = execFileSync("which", ["git"], { encoding: "utf8" }).trim();
+    const wrapper = join(wrapperDirectory, "git");
+    writeFileSync(wrapper, "#!/bin/sh\nfor arg in \"$@\"; do if [ \"$arg\" = merge-base ]; then exit 128; fi; done\nexec \"$GRIM_ARCHIVE_TEST_REAL_GIT\" \"$@\"\n");
+    chmodSync(wrapper, 0o755);
+    const previousPath = process.env.PATH;
+    const previousRealGit = process.env.GRIM_ARCHIVE_TEST_REAL_GIT;
+    try {
+      process.env.PATH = wrapperDirectory + ":" + (previousPath ?? "");
+      process.env.GRIM_ARCHIVE_TEST_REAL_GIT = realGit;
+      assert.throws(() => runArchive(request, true), /GIT_STATE_UNAVAILABLE/);
     } finally {
       if (previousPath === undefined) delete process.env.PATH; else process.env.PATH = previousPath;
       if (previousRealGit === undefined) delete process.env.GRIM_ARCHIVE_TEST_REAL_GIT; else process.env.GRIM_ARCHIVE_TEST_REAL_GIT = previousRealGit;
