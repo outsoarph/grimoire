@@ -46,7 +46,7 @@ node packages/cli/bin/grim-init.ts \
   --json
 ```
 
-For a new project, replace `brownfield` with `greenfield`. Initialization creates `.grimoire/config.json`, `.grimoire/specs/`, `.grimoire/changes/`, and `.github/labels.json` if they are missing. It preserves existing project files and refuses conflicting Grimoire config or label data. Brownfield mode creates a starting workspace; it does not automatically inventory or change the existing application.
+On a new project, initialization creates `.grimoire/config.json`, `.grimoire/specs/`, `.grimoire/changes/`, and `.github/labels.json` when they are missing. It preserves existing project files and refuses conflicting Grimoire config or label data. Brownfield mode creates a starting workspace; it does not automatically inventory or change the existing application.
 
 ## Install the project skills
 
