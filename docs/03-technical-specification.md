@@ -267,3 +267,6 @@ Exit: 0 successful operation (not independent verification unless command report
 - Produce structured evidence, demonstrate failed check blocks completion, confirm human acceptance remains pending.
 - Preview archive, reject conflict without partial writes, prepare final compatible living spec update and archived change.
 - Verify every exposed Grimoire command/skill name begins grim- and schema examples conform.
+
+## Proposed skill composition amendment
+Proposed extension (not a ratified requirement or implemented capability): [ADR-0004](decisions/ADR-0004-skill-composition.md) defines reviewed pinned bindings, bounded invocation, normalized draft outputs, required-versus-optional failure behavior and verification gates. Existing requirement IDs, approved digests and release gates are unchanged.

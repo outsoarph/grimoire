@@ -121,3 +121,5 @@ Only the configured worker/controller processes approved missions. The above com
 ## Role and skills strategy
 
 Specializations are task profiles, not distinct permanent autonomous entities: product analyst, specifier, architect, planner, engineer, test/review/security specialist, context librarian and orchestrator. A small task can use a single authorized agent; a complex project can use multiple reviewers or workers. Each worker gets only required context, a role, task and constraints. A reviewer cannot create its own approval. Reuse skills with explicit input/output contracts; avoid recursive uncontrolled skill chains.
+
+[Proposed composition ADR](decisions/ADR-0004-skill-composition.md): the nine existing public skill IDs and output contracts remain unchanged. Upstream names are internal capability candidates, not new public commands. Resolver configuration and actual invocation require a separate approved and verified implementation.

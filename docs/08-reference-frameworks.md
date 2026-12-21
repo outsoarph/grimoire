@@ -26,6 +26,10 @@
 
 The original GSD repository was archived and its README directs readers to Open GSD Core. Use the active project for future evaluation. GSD Core was inspected at the default next branch pinned commit.
 
+## Proposed capability composition
+
+[ADR-0004](decisions/ADR-0004-skill-composition.md) maps the nine existing Grimoire skills to exact pinned upstream paths and describes a future reviewed invocation boundary. These references remain static evidence, not installed or licensed dependencies. No new runtime benchmark or compatibility claim is made.
+
 ## Licensing and provenance
 
 Study and independently implement patterns; do not blindly merge repositories or mechanically rename upstream skills. If actual source, templates, or documentation are adapted, verify the exact license and notices at the pinned commit, confirm compatibility with intended commercial distribution, preserve attribution/license notices and record provenance. A readme badge or GitHub metadata is not full license review. Grimoire has selected Apache-2.0. This reference audit does not certify upstream license compatibility. Review each actual dependency or reused asset before incorporation.
