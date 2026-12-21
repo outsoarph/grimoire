@@ -6,7 +6,7 @@ An open-source, Git-native Agentic Software Engineering Framework (ASEF) for tur
 
 Grimoire is being built in public by [Outsoar PH](https://github.com/outsoarph). The first milestone is a local-first deterministic core; integrations and orchestration follow only after their prerequisites are verified.
 
-> **Project status:** v0.1.0-draft · initial public specification baseline. This is a design and contract repository, not a released or installable framework. Requirements, schemas and ADRs remain proposed until maintainer ratification; publication is not authorization to execute agents.
+> **Project status:** v0.1.0-draft. The Node/TypeScript local CLI and deterministic workflow tests are implemented in the repository, but the package remains private and is not published or tagged. The Codex adapter reports unavailable; real Codex compatibility has not been established. Release readiness is blocked pending an authorized disposable runtime smoke and independent human review. See the [release-readiness record](docs/release-readiness.md) and [draft changelog](CHANGELOG.md).
 
 ## What Grimoire aims to provide
 
@@ -32,7 +32,7 @@ Grimoire is being built in public by [Outsoar PH](https://github.com/outsoarph).
 | [Reference audit](docs/08-reference-frameworks.md) | Static design research and provenance |
 | [Build in public](docs/09-build-in-public.md) | Public contribution and disclosure boundaries |
 
-Explore the draft [schemas](schemas/README.md), [synthetic examples](examples/README.md), and [foundation proposal](docs/bootstrap/001-foundation/proposal.md). See [the initial validation record](VALIDATION.md) for checks actually performed. The constitution takes effect through its owner-reviewed ratification PR. The relevant technical decisions and foundation scope still require review and approval before implementation; no commands or runtime compatibility are claimed yet.
+Explore the [schemas](schemas/README.md), [synthetic examples](examples/README.md), and [foundation proposal](docs/bootstrap/001-foundation/proposal.md). See [the validation record](VALIDATION.md) for earlier checks and the [release-readiness record](docs/release-readiness.md) for current evidence and blockers. The Constitution was ratified through PR #2. Technical specifications remain draft contracts, and implementation coverage is incomplete. Publication does not authorize agent execution.
 
 ## Get involved
 
