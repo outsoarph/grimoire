@@ -77,6 +77,12 @@ function validateCurrentState(request: ArchivePlanRequest, transaction?: Archive
     const show = git(request.root, ["show", `${baseCommit}:${path}`], transaction);
     if (snapshot.content === null) {
       if (!show.error && show.status === 0) throw new ArchiveRunnerError("ARCHIVE_BASE_INVALID: An allegedly absent baseline exists in Git.");
+      if (show.error || show.status !== 0) {
+        const treePath = git(request.root, ["ls-tree", "-z", "--full-tree", baseCommit, "--", path], transaction);
+        if (treePath.error || treePath.status !== 0 || treePath.stdout.length !== 0) {
+          throw new ArchiveRunnerError("GIT_STATE_UNAVAILABLE: Git could not confirm that the approved base path is absent.");
+        }
+      }
     } else if (show.error || show.status !== 0 || show.stdout !== snapshot.content) {
       throw new ArchiveRunnerError("ARCHIVE_BASE_INVALID: Capability snapshot does not match the approved Git base.");
     }

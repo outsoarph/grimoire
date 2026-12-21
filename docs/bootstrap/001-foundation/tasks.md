@@ -1,6 +1,6 @@
 # Generated task review view
 
-Change: `chg-0bc4519c-198d-4cc9-b12d-fc49db98dbe5` · Revision 8
+Change: `chg-0bc4519c-198d-4cc9-b12d-fc49db98dbe5` · Revision 9
 
 > Derived from tasks.json. This view is not approval or execution authority; readiness is derived from validated scope, policy, approved refs and prerequisite evidence.
 
@@ -134,6 +134,7 @@ Acceptance:
 - T008-AC-05: The grim-archive CLI and command registry agree on --change and the supplementary acceptance evidence request. (automated)
 - T008-AC-06: The public grim-archive executable declaration matches in package.json and package-lock.json, and the CLI returns documented exit-code classes. (automated)
 - T008-AC-07: Archive apply holds its lock and verified project-root descriptor across Git validation, planning, writes, and recovery; a replaced root or unrelated recovery temp is preserved and reported. (automated)
+- T008-AC-08: Archive validation rejects missing or out-of-window verification timestamps and distinguishes a genuinely absent Git base path from Git read failures; stale-lock cleanup is fenced and stale fences fail closed, while journal and rollback staging checks remain bound to the held root and expected file snapshots. (automated)
 
 ## T009 — Verify end-to-end local golden workflow and CI
 
