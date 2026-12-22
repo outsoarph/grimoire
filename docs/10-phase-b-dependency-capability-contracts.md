@@ -4,6 +4,19 @@
 
 **Status:** PB-D01–PB-D08 and PB-S02–PB-S08 ratified by the owner on 2026-12-22; PB-S01 completed and corrected r2.1 approved for proposed documentation integration. Exact diff review, CI and protected Git integration remain separate gates.
 
+## Proposed amendment for integrated execution
+
+[ADR-0005](decisions/ADR-0005-integrated-default.md) proposes the following additions to r2.1 for review under #30. The ratification above covers the original text only. On adoption these rules govern execution preference across all nine skills. Existing security and evidence requirements take precedence.
+
+| Requirement | Contract | Acceptance scenario |
+|---|---|---|
+| PB-IE-01 · PB-D08, PB-S07-D01 | Default new users to integrated execution. Preserve explicit choices on upgrade. Show local readiness, pins, required permissions and setup options. Keep standalone packaging and explicit acquisition. | A fresh offline install makes no network request. The user sees which capabilities need setup. An explicit standalone selection survives upgrade. |
+| PB-IE-02 · PB-D03, PB-D05, PB-D06 | Resolve applicable contributions in ADR-0005 order. In integrated mode invoke each ready executable binding within its current grant without a second preference prompt. Optionality controls failure handling. Standalone skips optional calls. Required policy applies in both modes. | With a reviewed and authorized Grilling binding and an unresolved question, request candidate questions. With explicit standalone, make zero optional calls. A missing required capability blocks either mode. |
+| PB-IE-03 · PB-D02–PB-D06 | Revalidate the declaration, dependency closure, license clearance, pin, runtime and authority before invocation. Only a known safe optional absence or recoverable failure permits separately authorized local work on the missing contribution. Preserve valid outputs. | Missing optional GSD can yield local sequencing followed by authorized Writing Plans. A digest mismatch, missing grant for an attempted operation or uncertain effects blocks the affected work. Cancellation or expiry stops continuation. |
+| PB-IE-04 · PB-D07 | Report requested mode and actual outcome separately. For each contribution record applicability, provider and revision when known, attempt, evidence, accepted use, reason and remedy. Keep references distinct from executed contributions. | Accepted executable output with no fallback yields integrated. Mixed acceptance and fallback yields partial. No accepted executable output yields standalone with explicit choice or reason. A blocking gate overrides these outcomes. |
+
+### Original r2.1 provenance
+
 **Approved source baseline:** r2.1 SHA-256 `ad103c55728cf0c33f21be6f8f2ae902b06b2f5455c43d3f86401c08bc01b9c0` (prior to editorial integration-status and formatting adjustments).
 
 **Reference baseline:** Phase A merged through [PR #29](https://github.com/outsoarph/grimoire/pull/29); main commit `118d987a7a2d2efd8c22348d982129d2e0d3d5fa`; [ADR-0004](https://github.com/outsoarph/grimoire/blob/118d987a7a2d2efd8c22348d982129d2e0d3d5fa/docs/decisions/ADR-0004-skill-composition.md); Phase A tracking issue [#28](https://github.com/outsoarph/grimoire/issues/28).
