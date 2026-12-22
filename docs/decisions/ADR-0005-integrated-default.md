@@ -2,6 +2,8 @@
 
 **Proposed design amendment · documentation only · base 4651249**
 
+[ADR-0006](ADR-0006-supervised-implementation.md) describes how the proposed tenth skill handles provider preferences without activating additional routes.
+
 ## Review of the pinned sources
 
 The links below identify the 13 distinct files behind the nine [ADR-0004](ADR-0004-skill-composition.md) mappings. This is a static review of entry points. It establishes neither license clearance nor runtime compatibility. Each row describes a proposed adapter boundary. A provider that cannot stay inside it is unavailable.
