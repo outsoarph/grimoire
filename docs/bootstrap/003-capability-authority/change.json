@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "changeId": "chg-00a4135b-e34f-47df-9d9b-85835e4f8f08",
+  "revision": 1,
+  "slug": "capability-authority",
+  "title": "PC-03 Authority and Authorization Enforcement",
+  "mode": "brownfield",
+  "kind": "feature",
+  "risk": "high",
+  "baseCommit": "6d40be8a60199b2d2940c83bccf4ba9a18953055",
+  "createdAt": "2026-12-22T04:39:29Z",
+  "source": {
+    "provider": "github",
+    "reference": "https://github.com/outsoarph/grimoire/issues/37"
+  },
+  "touchedCapabilities": [
+    "capability-authority"
+  ]
+}
