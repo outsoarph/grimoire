@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "changeId": "chg-c6fdce84-8326-40f1-84a4-10ced1698ac5",
+  "revision": 1,
+  "slug": "dependency-resolution",
+  "title": "PC-02 — Local Dependency Store, Resolution and Integrity Verification",
+  "mode": "brownfield",
+  "kind": "feature",
+  "risk": "high",
+  "baseCommit": "e47ac32bcab638cc2600f07298c10f23072642ac",
+  "createdAt": "2026-12-22T09:04:18Z",
+  "source": {
+    "provider": "github",
+    "reference": "https://github.com/outsoarph/grimoire/issues/43"
+  },
+  "touchedCapabilities": [
+    "dependency-resolution"
+  ]
+}
