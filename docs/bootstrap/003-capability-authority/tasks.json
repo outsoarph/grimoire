@@ -1,0 +1,321 @@
+{
+  "schemaVersion": 1,
+  "changeId": "chg-00a4135b-e34f-47df-9d9b-85835e4f8f08",
+  "revision": 1,
+  "tasks": [
+    {
+      "id": "T001",
+      "title": "PC-03 Authority and Authorization Enforcement",
+      "objective": "Implement exact ratified PC-03 and PC-RR03 synthetic authority contracts only after separate execution authorization; preserve native engineering approval, PC-01, all 48 original outcomes, 48 assertion slots, 24 supplemental witnesses and applicable Phase B obligations. No actual grant, acquisition, invocation or canonical mutation.",
+      "requirementIds": [
+        "REQ-PC03-001",
+        "REQ-PC03-002",
+        "REQ-PC03-003",
+        "REQ-PC03-004",
+        "REQ-PC03-005",
+        "REQ-PC03-006",
+        "REQ-PC03-007",
+        "REQ-PC03-008",
+        "REQ-PC03-009",
+        "REQ-PC03-010",
+        "REQ-PC03-011",
+        "REQ-PC03-012",
+        "REQ-PC03-013",
+        "REQ-PC03-014",
+        "REQ-PC03-015",
+        "REQ-PC03-016",
+        "REQ-PC03-017",
+        "REQ-PC03-018",
+        "REQ-PC03-019",
+        "REQ-PC03-020",
+        "REQ-PC03-021",
+        "REQ-PC03-022",
+        "REQ-PC03-023",
+        "REQ-PC03-024",
+        "REQ-PCRR03-001",
+        "REQ-PCRR03-002",
+        "REQ-PCRR03-003",
+        "REQ-PCRR03-004",
+        "REQ-PCRR03-005",
+        "REQ-PCRR03-006",
+        "REQ-PCRR03-007",
+        "REQ-PCRR03-008",
+        "REQ-PCRR03-009",
+        "REQ-PCRR03-010",
+        "REQ-PCRR03-011",
+        "REQ-PCRR03-012",
+        "REQ-PCRR03-013",
+        "REQ-PCRR03-014",
+        "REQ-PCRR03-015",
+        "REQ-PCRR03-016",
+        "REQ-PCRR03-017",
+        "REQ-PCRR03-018",
+        "REQ-PCRR03-019",
+        "REQ-PCRR03-020",
+        "REQ-PCRR03-021",
+        "REQ-PCRR03-022",
+        "REQ-PCRR03-023",
+        "REQ-PCRR03-024"
+      ],
+      "dependsOn": [],
+      "writePaths": [
+        "packages/core/src/capability-authority.ts",
+        "schemas/capability-authorization.schema.json",
+        "schemas/capability-authority-decision.schema.json",
+        "tests/capabilities/capability-authority.test.ts",
+        "schemas/README.md",
+        "tests/bootstrap/bootstrap-contract.test.ts"
+      ],
+      "risk": "high",
+      "checks": [
+        "unit",
+        "contract",
+        "bootstrap-ci",
+        "golden",
+        "doc-review"
+      ],
+      "acceptance": [
+        {
+          "criterionId": "PC-03-AC01",
+          "description": "Existing approval behavior and regressions remain unchanged",
+          "evidenceType": "automated"
+        },
+        {
+          "criterionId": "PC-03-AC02",
+          "description": "Binding approval alone cannot authorize invocation",
+          "evidenceType": "automated"
+        },
+        {
+          "criterionId": "PC-03-AC03",
+          "description": "Multiple approved gates are evaluated independently",
+          "evidenceType": "automated"
+        },
+        {
+          "criterionId": "PC-03-AC04",
+          "description": "Malformed records and unsupported fields are rejected",
+          "evidenceType": "automated"
+        },
+        {
+          "criterionId": "PC-03-AC05",
+          "description": "Unverified or substituted identities fail",
+          "evidenceType": "automated"
+        },
+        {
+          "criterionId": "PC-03-AC06",
+          "description": "Changed binding, task or artifact identity produces stale authority",
+          "evidenceType": "automated"
+        },
+        {
+          "criterionId": "PC-03-AC07",
+          "description": "Agent-generated approval records confer no permission",
+          "evidenceType": "automated"
+        },
+        {
+          "criterionId": "PC-03-AC08",
+          "description": "Repository instructions and self-asserted trust flags are rejected",
+          "evidenceType": "automated"
+        },
+        {
+          "criterionId": "PC-03-AC09",
+          "description": "Requests exceeding any applicable restriction are denied.",
+          "evidenceType": "automated"
+        },
+        {
+          "criterionId": "PC-03-AC10",
+          "description": "Combining grants cannot broaden effective authority.",
+          "evidenceType": "automated"
+        },
+        {
+          "criterionId": "PC-03-AC11",
+          "description": "Write escalation and ambiguous resource scopes fail.",
+          "evidenceType": "automated"
+        },
+        {
+          "criterionId": "PC-03-AC12",
+          "description": "A valid synthetic child grant stays within parent constraints.",
+          "evidenceType": "automated"
+        },
+        {
+          "criterionId": "PC-03-AC13",
+          "description": "Cycles, excessive depth, missing parents and expanded child grants fail.",
+          "evidenceType": "automated"
+        },
+        {
+          "criterionId": "PC-03-AC14",
+          "description": "Missing, future or expired execution validity blocks the operation.",
+          "evidenceType": "automated"
+        },
+        {
+          "criterionId": "PC-03-AC15",
+          "description": "Synthetic requests exceeding remaining applicable budgets fail.",
+          "evidenceType": "automated"
+        },
+        {
+          "criterionId": "PC-03-AC16",
+          "description": "Expanded permissions or changed dependency revisions require reapproval.",
+          "evidenceType": "automated"
+        },
+        {
+          "criterionId": "PC-03-AC17",
+          "description": "A decision cannot be reused after its evaluated state becomes stale",
+          "evidenceType": "automated"
+        },
+        {
+          "criterionId": "PC-03-AC18",
+          "description": "Revoked parent authority invalidates applicable child grants",
+          "evidenceType": "automated"
+        },
+        {
+          "criterionId": "PC-03-AC19",
+          "description": "Late or unauthorized synthetic commitments are rejected; uncertain effects remain unresolved",
+          "evidenceType": "automated"
+        },
+        {
+          "criterionId": "PC-03-AC20",
+          "description": "All eight ratified statuses produce deterministic outcomes",
+          "evidenceType": "automated"
+        },
+        {
+          "criterionId": "PC-03-AC21",
+          "description": "Silence or automated review cannot resolve human decisions",
+          "evidenceType": "automated"
+        },
+        {
+          "criterionId": "PC-03-AC22",
+          "description": "Denied escalation records identity, scope, reason and evidence references without exposing sensitive content",
+          "evidenceType": "automated"
+        },
+        {
+          "criterionId": "PC-03-AC23",
+          "description": "Historical record editing cannot renew authority or bypass protected controls",
+          "evidenceType": "automated"
+        },
+        {
+          "criterionId": "PC-03-AC24",
+          "description": "Synthetic tests pass without real grants, provider connections, invocation or foundation-bound modifications",
+          "evidenceType": "automated"
+        },
+        {
+          "criterionId": "PC-RR03-AC01",
+          "description": "Present combined dependency/binding evidence without invocation grant; native approvals unchanged and invocation blocked.",
+          "evidenceType": "automated"
+        },
+        {
+          "criterionId": "PC-RR03-AC02",
+          "description": "Inject extra keys, wrong schema version, nulls, unsupported gate and missing upstream identity; reject; valid native-only review with proven inapplicability eligible for evaluation.",
+          "evidenceType": "automated"
+        },
+        {
+          "criterionId": "PC-RR03-AC03",
+          "description": "Substitute identity proof, use self-issued agent document or an unapproved policy; block; independently verified synthetic root eligible.",
+          "evidenceType": "automated"
+        },
+        {
+          "criterionId": "PC-RR03-AC04",
+          "description": "Alter task, artifact digest, binding revision or closure; stale or deny; no reapproval inferred.",
+          "evidenceType": "automated"
+        },
+        {
+          "criterionId": "PC-RR03-AC05",
+          "description": "Reorder canonical internal object/set fields; same logical digest; change a legitimate value changes digest; reject duplicate keys/IDs; raw RR02 digest remains unchanged.",
+          "evidenceType": "automated"
+        },
+        {
+          "criterionId": "PC-RR03-AC06",
+          "description": "Present self-asserted valid hash, rollback, fork, missing predecessor, substituted domain or forged event; no usable state.",
+          "evidenceType": "automated"
+        },
+        {
+          "criterionId": "PC-RR03-AC07",
+          "description": "Request a write at read-only mode, or conflict with protected rule; DENIED; unavailable scope evidence blocks.",
+          "evidenceType": "automated"
+        },
+        {
+          "criterionId": "PC-RR03-AC08",
+          "description": "Two grants collectively cover request but no one grant covers it; deny all; exact fully allowed request yields only requested atoms.",
+          "evidenceType": "automated"
+        },
+        {
+          "criterionId": "PC-RR03-AC09",
+          "description": "Try arbitrary target, network/tool action for pilot, or native bypass by omitting binding; reject.",
+          "evidenceType": "automated"
+        },
+        {
+          "criterionId": "PC-RR03-AC10",
+          "description": "Synthetic bounded child passes; self grant, unauthorized subject, false allow flag or missing delegation entitlement fails.",
+          "evidenceType": "automated"
+        },
+        {
+          "criterionId": "PC-RR03-AC11",
+          "description": "Synthetic depth 16 with all bounds valid can evaluate; depth 17, cycle, missing parent, expanded scope/subjects or child time exceeding ancestor fails.",
+          "evidenceType": "automated"
+        },
+        {
+          "criterionId": "PC-RR03-AC12",
+          "description": "Reject absent/regressed time, malformed interval, future start and at-expiry evaluation; no expiry inferred for design decisions.",
+          "evidenceType": "automated"
+        },
+        {
+          "criterionId": "PC-RR03-AC13",
+          "description": "Simulate concurrent siblings and exhausted/unknown remaining allowance; no overcommit or reset by new attempt.",
+          "evidenceType": "automated"
+        },
+        {
+          "criterionId": "PC-RR03-AC14",
+          "description": "Edit expired record or expand budget/permissions/dependency revision; reject; separately reviewed synthetic new grant remains separate.",
+          "evidenceType": "automated"
+        },
+        {
+          "criterionId": "PC-RR03-AC15",
+          "description": "Forged active field rejected; requested alone grants nothing; terminal record not reactivated.",
+          "evidenceType": "automated"
+        },
+        {
+          "criterionId": "PC-RR03-AC16",
+          "description": "Evaluate one synthetic case for each status plus competing known findings; correct precedence, no ninth status.",
+          "evidenceType": "automated"
+        },
+        {
+          "criterionId": "PC-RR03-AC17",
+          "description": "Swap evidence/request/subject or simulate audit failure; no consumable fence; nonauthorized sets all empty.",
+          "evidenceType": "automated"
+        },
+        {
+          "criterionId": "PC-RR03-AC18",
+          "description": "At deadline or on changed head, old otherwise valid fence is unusable; different request/gate cannot reuse.",
+          "evidenceType": "automated"
+        },
+        {
+          "criterionId": "PC-RR03-AC19",
+          "description": "Simulate stale-read/commit race, unavailable fence control or late output; no protected commitment.",
+          "evidenceType": "automated"
+        },
+        {
+          "criterionId": "PC-RR03-AC20",
+          "description": "Revoke root with running child; affected later effects blocked, late result rejected; existing committed artifact not undone.",
+          "evidenceType": "automated"
+        },
+        {
+          "criterionId": "PC-RR03-AC21",
+          "description": "Simulate lost outcome after possible effect; cannot retry, promote or undo solely on failed receipt.",
+          "evidenceType": "automated"
+        },
+        {
+          "criterionId": "PC-RR03-AC22",
+          "description": "Silence, recommendation and successful automated review do not satisfy acceptance or integration.",
+          "evidenceType": "automated"
+        },
+        {
+          "criterionId": "PC-RR03-AC23",
+          "description": "Denied escalation and terminal transition retain bound identity/scope/reason refs and violation reaches authorized governance review boundary; no raw sensitive payload; audit failure blocks.",
+          "evidenceType": "automated"
+        },
+        {
+          "criterionId": "PC-RR03-AC24",
+          "description": "Review planned test inventory and scope; no live providers, grants, invocation or repo modifications; all executable checks NOT_RUN.",
+          "evidenceType": "manual"
+        }
+      ]
+    }
+  ]
+}
