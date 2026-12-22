@@ -58,6 +58,19 @@ absence with separate fallback authority. Preserve validated prior contributions
 Stop on a missing required grant, integrity mismatch, uncertain effects,
 cancellation or expiry. Never acquire a provider or change preferences.
 
+For a future separately reviewed extension only, upstream-first methodology
+would apply to each authorized advisory contribution in ADR-0006 order:
+OpenSpec for remaining-work context, Spec Kit for prerequisite ordering,
+Superpowers for plan conflicts, and TDD guidance for behavior-test candidates.
+An approved, exact-version upstream methodology may supersede a conflicting
+native suggestion only within that delegated advisory contribution. Grimoire
+must validate against the approved graph and retain every preflight, effect,
+task-selection, budget, journal, test-first, output and independent-review gate.
+No provider may edit files, authorize checks, advance phases or approve work.
+These are design references, not active bindings, reviewed pins or acquisition
+authority. This template remains standalone-only (or blocked); do not invoke
+any upstream skill under this amendment.
+
 ## Implement one task
 
 - State the objective, requirementIds, acceptance conditions, planned files and
