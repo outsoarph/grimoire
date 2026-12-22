@@ -33,8 +33,16 @@ Computes SHA-256 of domain prefix `grimoire:bootstrap-review:v1`, one NUL byte, 
 
 On 2026-12-21, the task owner explicitly authorized revising T009's scope to register the required `golden` check. Revision 10 includes `scripts/bootstrap/check-registry.ts`, its regression test at `tests/bootstrap/check-registry.test.ts`, and the canonical check contract at `docs/bootstrap/001-foundation/check-contract.md`. The registry had marked `golden` unavailable. Revision 10 makes it executable and keeps the workflow on pinned actions with read-only repository permissions.
 
-## Current bootstrap review fingerprint (revision 10)
+## Bootstrap review fingerprint (revision 10; superseded)
 
 `sha256:f97c9b682d7e9497bfc39b20e60aa9a1c95ae666cab51c3924c5fbb644c55da7`
 
 This supersedes the revision 9 fingerprint above and identifies the bound inputs in `review-manifest.json` after the authorized T009 scope update.
+
+## Bootstrap review fingerprint (revision 11)
+
+`sha256:4f2933870687baf464b4a81748698b32b217df63e01bc9573f35ecba305944e7`
+
+Revision 11 binds the updated package manifests and command registry for
+`grim-install-agents` in PR #45. The task definitions and check policy retain
+their existing scope. This fingerprint identifies the revision for human review.

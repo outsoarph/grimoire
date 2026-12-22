@@ -87,6 +87,7 @@ The deterministic local commands available in this MVP are:
 |---|---|
 | `grim-init` | Initialize greenfield or brownfield project metadata |
 | `grim-install-skills` | Install or safely update the project skills |
+| `grim-install-agents` | Install or safely update the optional [Codex profiles](../examples/codex-handoff/README.md) |
 | `grim-status` | Report project configuration and known readiness blockers |
 | `grim-doctor` | Check local dependencies and configuration without contacting providers |
 | `grim-archive` | Preview or apply an archive request after accepted evidence is available and local acceptance is explicitly confirmed |

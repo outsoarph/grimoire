@@ -3,8 +3,8 @@
   "purpose": "grimoire:bootstrap-review:v1",
   "baseCommit": "3874d70c9b23817731079027d122b88bf13a7f17",
   "changeId": "chg-0bc4519c-198d-4cc9-b12d-fc49db98dbe5",
-  "revision": 10,
-  "digest": "sha256:f97c9b682d7e9497bfc39b20e60aa9a1c95ae666cab51c3924c5fbb644c55da7",
+  "revision": 11,
+  "digest": "sha256:4f2933870687baf464b4a81748698b32b217df63e01bc9573f35ecba305944e7",
   "paths": [
     {
       "path": "CONSTITUTION.md",
@@ -20,7 +20,7 @@
     },
     {
       "path": "docs/04-command-registry.md",
-      "sha256": "45cdd84fb6bb0d424a2559a7ef93ea2d756199b25d2602a69f646532ac028597"
+      "sha256": "ee5f07e75f077972a63e599d78ff8199bf1d43c32e78ddc47a0969fed0b03ae5"
     },
     {
       "path": "docs/05-workflows.md",
@@ -40,7 +40,7 @@
     },
     {
       "path": "docs/bootstrap/001-foundation/change.json",
-      "sha256": "3414320bf398fecc5a09d2f5cb74416011eb9adf01cd65c0aa0d28dde146c6fe"
+      "sha256": "bd073982b107fcea4a2940fce49e81297539f194cdaa51f8bc85a736991f749f"
     },
     {
       "path": "docs/bootstrap/001-foundation/check-contract.md",
@@ -92,7 +92,7 @@
     },
     {
       "path": "docs/bootstrap/001-foundation/tasks.json",
-      "sha256": "ce12c5607123e798b963fb90e44654509ef73353ace0beccb71ac4aa2c50ea17"
+      "sha256": "70f228989e4bdde40819f6bda0a20a0209e4fbae9ba2c15ab4d457c8d0f07194"
     },
     {
       "path": "docs/decisions/ADR-0001-baseline.md",
@@ -104,11 +104,11 @@
     },
     {
       "path": "package-lock.json",
-      "sha256": "b545f45058091e22f33f002a1f4133d2f43c334a4396661163051760d49d9dd3"
+      "sha256": "8364fd476b3b46efb79578b44a8faafa023b92ab8db835ee4d791e956d694c4f"
     },
     {
       "path": "package.json",
-      "sha256": "7d95e5cefff67d6d4b4e2b7400f938a25dd8e0f1e0516f8f47078d5e54573dca"
+      "sha256": "6af8019144bb2e72f2f25877da950629e7616fe40f52d3061ffd61ef7cbf0a72"
     },
     {
       "path": "schemas/approval.schema.json",

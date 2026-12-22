@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "changeId": "chg-0bc4519c-198d-4cc9-b12d-fc49db98dbe5",
-  "revision": 10,
+  "revision": 11,
   "slug": "grimoire-local-foundation",
   "title": "Grimoire v0.1 local foundation",
   "mode": "greenfield",
