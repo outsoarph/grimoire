@@ -24,6 +24,7 @@ Grimoire is being built in public by [Outsoar PH](https://github.com/outsoarph).
 | [Constitution](CONSTITUTION.md) | Engineering laws and governance (v0.1.0 effective on ratification merge) |
 | [Architecture](docs/02-architecture.md) | Components, boundaries and repository structure |
 | [Technical specification](docs/03-technical-specification.md) | Normative target requirements, acceptance criteria and contracts |
+| [Phase B dependency and capability contracts](docs/10-phase-b-dependency-capability-contracts.md) | Ratified design specification; implementation and runtime verification deferred |
 | [Command registry](docs/04-command-registry.md) | Proposed CLI and skill naming and behavior |
 | [Workflows](docs/05-workflows.md) | Greenfield, brownfield, review and integration |
 | [Security and governance](docs/06-security-governance.md) | Threat model and enforcement requirements |
