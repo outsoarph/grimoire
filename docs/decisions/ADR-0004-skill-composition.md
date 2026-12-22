@@ -51,3 +51,13 @@ Only Slice A is ratified for this change. Slices B, C and D remain deferred and 
 | D | Run approved isolated real-runtime smoke and compare against standalone | Actual invocation and receipts observed at pinned revision, no unauthorized effects, valid canonical artifacts and unchanged human gate. Do not market upstream compatibility until demonstrated. |
 
 Rollback: remove/deactivate the binding declaration, preserve a record, revert approved documentation changes via reviewed Git integration. The unchanged standalone methods remain available. No migration of task definitions or consumer state is required for Slice A. Later implementation requires separate change IDs, scoped plans, approval and tests. No completed T004 status is reopened, and no release/scheduling/dispatch/merge is authorized by this ADR.
+
+## Subsequent decision — Phase B specification
+
+Phase B's dependency and capability binding design contracts have been ratified by the owner. See the [Phase B specification](../10-phase-b-dependency-capability-contracts.md) and tracking issue [#30](https://github.com/outsoarph/grimoire/issues/30).
+
+The original Phase A decisions and standalone Grimoire skill boundaries remain unchanged.
+
+Phase B establishes specification contracts only. Phase C — resolver and adapter implementation — and Phase D — controlled runtime verification — remain deferred.
+
+This specification does not authorize dependency acquisition, upstream invocation, implementation, distribution or release.
