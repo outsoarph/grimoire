@@ -1,0 +1,8 @@
+# PC-01 design boundaries
+
+The exact approved declaration fields, parser limits, terminology, identity and type grammar, explicit closure, evidence and diagnostic result are governed by [Phase C r0.3.1](https://github.com/outsoarph/grimoire/blob/e13ab5dced85bbf2e51f5b99122720e1ecf7ae73/docs/11-phase-c-capability-implementation-contracts.md), §3B.1 PC-RR02 and §4 PC-01. This design references the approved contract rather than substituting new limits or mechanics.
+
+- New capability-binding.ts and schema: strict raw byte cap before decoding; fatal UTF-8 and strict JSON/decoded duplicate detection before ordinary parsing, exact original bytes and hash, supported closed schema structure with semantic parser bounds, graph/identity and independent evidence decisions.
+- Reuse packages/core/src/schema.ts read-only (blob 91e814b635fb5b9da184e011a4414c65d8b31ca9); no unsupported keywords or new engine behavior. All extra constraints must be enforced in the allowed new module. No raw input key/value or credential leakage; exact typed and bounded deterministic diagnostic contract; no unresolved, missing or contradictory evidence may grant authority.
+- Native pilot remains optional advisory/context-only and inactive. No physical store, actual source acquisition, provider access, delegation, invocation, canonical artifact mutation, authority service, package or skill change.
+- Exact stable code paths and additive test root registration in tasks.json. A missing prerequisite or inability to enforce a contract within scope blocks rather than expanding scope. Independently verify exact acceptance, evidence and scope.
