@@ -43,7 +43,10 @@ test("install records hashes and preserves unrelated skills", t => {
   assert.equal(manifest.schemaVersion, 1);
   assert.equal(manifest.managedBy, "grimoire");
   assert.equal(manifest.packageVersion, "0.1.0-draft");
-  assert.equal(manifest.skills.length, 9);
+  assert.deepEqual(manifest.skills.map(skill => skill.name), [
+    "grim-clarify", "grim-design", "grim-explore", "grim-implement", "grim-plan",
+    "grim-propose", "grim-review", "grim-specify", "grim-tasks", "grim-verify",
+  ]);
   assert.equal(manifest.skills.every(skill => /^[a-f0-9]{64}$/.test(skill.sha256)), true);
   assert.equal(installSkills(root, BUNDLED_SKILLS, "0.1.0-draft").data.state, "already-installed");
 });
@@ -188,4 +191,29 @@ test("grim-install-skills CLI dry-run emits the stable JSON envelope", t => {
   assert.equal(output.data.state, "planned");
   assert.equal(output.data.dryRun, true);
   assert.deepEqual(readdirSync(root), []);
+});
+
+test("upgrade from the original nine adds the standalone implementation skill", t => {
+  const repo = directory(t, "grim-upgrade-");
+  const old = directory(t, "grim-nine-");
+  const name = "grim-implement";
+  for (const entry of readdirSync(BUNDLED_SKILLS)) {
+    if (entry.startsWith("grim-") && entry !== name) {
+      putSkill(old, entry, readFileSync(join(BUNDLED_SKILLS, entry, "SKILL.md"), "utf8"));
+    }
+  }
+  assert.equal(installSkills(repo, old, "0.1.0-draft").ok, true);
+  const target = join(repo, ".agents", "skills", name, "SKILL.md");
+  assert.equal(installSkills(repo, BUNDLED_SKILLS, "0.1.0-draft", undefined, true).ok, true);
+  assert.throws(() => readFileSync(target), { code: "ENOENT" });
+  assert.equal(installSkills(repo, BUNDLED_SKILLS, "0.1.0-draft").ok, true);
+  const installed = readFileSync(target, "utf8");
+  assert.equal(installed, readFileSync(join(BUNDLED_SKILLS, name, "SKILL.md"), "utf8"));
+  assert.match(installed, /^---\nname: grim-implement\ndescription: .+\n---/);
+  for (const file of ["skills/README.md", "docs/04a-skill-registry.md"]) {
+    const guide = readFileSync(join(ROOT, file), "utf8");
+    for (const mode of ["--task", "--eligible", "--resume"]) {
+      assert.ok(installed.includes(mode) && guide.includes(mode), mode);
+    }
+  }
 });

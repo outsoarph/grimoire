@@ -27,6 +27,7 @@ Grimoire is being built in public by [Outsoar PH](https://github.com/outsoarph).
 | [Phase B dependency and capability contracts](docs/10-phase-b-dependency-capability-contracts.md) | Ratified design specification; implementation and runtime verification deferred |
 | [Phase C capability implementation contracts](docs/11-phase-c-capability-implementation-contracts.md) | Approved Phase C specification; implementation not authorized, Phase D deferred |
 | [Command registry](docs/04-command-registry.md) | Proposed CLI and skill naming and behavior |
+| [Skill registry additions](docs/04a-skill-registry.md) | Supervised implementation after task approval |
 | [Workflows](docs/05-workflows.md) | Greenfield, brownfield, review and integration |
 | [Security and governance](docs/06-security-governance.md) | Threat model and enforcement requirements |
 | [Repository governance](docs/repository-governance.md) | Verified GitHub protection and security settings |
