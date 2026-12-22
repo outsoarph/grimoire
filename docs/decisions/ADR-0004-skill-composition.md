@@ -1,5 +1,7 @@
 # ADR-0004 — Composable skill capability bindings
 
+**Proposed update.** [ADR-0005](ADR-0005-integrated-default.md) reviews the pinned sources and makes integrated execution the proposed default with standalone fallback.
+
 **Status:** Phase A scope ratified by the owner on 2026-12-22 for a dedicated review PR; integration remains subject to protected human review. The future binding contract is proposed and Phases B–D are explicitly deferred.
 **Tracking issue:** [#28](https://github.com/outsoarph/grimoire/issues/28).
 **Baseline:** `31178d8a967ba1f21b3bb8242dc421e21a8a3890`; T004 closed.

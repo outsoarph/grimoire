@@ -3,6 +3,21 @@
 **Status:** All eight design/scope gates (PC-D01 plus seven slices) and six reconciliation packages ratified. Final specification baseline approved; this documentation-only integration is subject to separate protected review and merge. Implementation is not authorized.
 **Authority:** Documentation integration only. No implementation, dependency acquisition, actual invocation, canonical mutation, packaging, distribution, release or merge. Phase D deferred. Tracking: [#32](https://github.com/outsoarph/grimoire/issues/32); [PC-01 #33](https://github.com/outsoarph/grimoire/issues/33) is execution-blocked; PC-02–PC-07 remain pending. Git, after protected integration, owns the specification; issues track work.
 
+## Proposed amendment for integrated execution
+
+This review delta for #32 applies [PB-IE-01 through PB-IE-04](10-phase-b-dependency-capability-contracts.md#proposed-amendment-for-integrated-execution) and [ADR-0005](decisions/ADR-0005-integrated-default.md) to the existing slices. It awaits approval separately from r0.3.1. Preserve the original slice order, authority checks and synthetic-only boundary. No additional live route or public interface is authorized.
+
+| Requirement | Slice responsibilities | Synthetic acceptance evidence |
+|---|---|---|
+| PC-IE-01 · PB-IE-01/02 | PC-01 identifies the reviewed declaration and policy. PC-03 evaluates current authority independently of preference. PC-02 resolves only local verified dependencies. | Compare fresh default, preserved standalone and known optional absence. Assert zero acquisitions and zero optional adapter calls in standalone. Missing required dependencies block both modes. |
+| PC-IE-02 · PB-IE-02/03 | PC-04 rechecks the grant and single-use resolution before dispatch. PC-06 exercises only the advisory Grilling pilot through the fake adapter. | For one ready unresolved question, observe one bounded fake request and its receipt. For missing authority or tampered bytes observe zero dispatches and a block. For cancellation or expiry fence the operation without retry or fallback. |
+| PC-IE-03 · PB-IE-03/04 | PC-05 validates candidates against the current draft and preserves provenance. PC-06 checks separate local authority before any eligible fallback. | A safe optional absence with local authority produces a disclosed native question. Without that authority stop. An accepted synthetic question remains a draft. No answer or canonical decision is inferred. Unknown effects require reconciliation. |
+| PC-IE-04 · PB-IE-04 | PC-07 derives the user summary from validated evidence. Keep requested mode and aggregate outcome outside existing adapter status enums. Label every fixture as simulated. | Assert integrated, partial, standalone and blocked summaries using fixture records. For partial, combine an accepted record with an eligible local fallback in an aggregation test only. A reference, attempt or rejected candidate alone cannot count as accepted. |
+
+PC-07 must retain the evidence and reason for each contribution, distinguish chosen standalone from fallback and show a recovery action when available. A simulated success cannot establish runtime readiness. Defer live Grilling verification to separately authorized Phase D. Each additional route needs its own review and execution evidence before activation.
+
+## Original r0.3.1 specification
+
 ## 1. Ratification and provenance ledger
 
 Revision r0.3.1 corrects verification planning (PC-FR01–PC-FR03); original registers, exact ratified contracts and planning scope are preserved. Historical sections and quoted source labels do not change the current approval status.
