@@ -9,10 +9,18 @@ These opt-in profiles use Grimoire’s existing skills in a supervised session.
 | Noelle (`agent03`) | `$grim-verify` | Criterion-by-criterion results and evidence tied to the evaluated change |
 | Yami (`agent04`) | `$grim-review` | Findings by severity and a recommendation for human review |
 
-Copy the TOML files from this example’s `.codex/agents/` directory to the same
-relative path in your target project. Start a new trusted Codex session there
-with the Grimoire skills available. See [Getting started](../../docs/getting-started.md)
-for skill installation.
+From the Grimoire source checkout, install the four profiles and the skills
+into your target project.
+
+```sh
+node packages/cli/bin/grim-install-agents.ts --repo /path/to/project
+node packages/cli/bin/grim-install-skills.ts --repo /path/to/project
+```
+
+The profiles are installed to `.codex/agents`. Use `--dry-run` to preview the
+install. Existing unowned profiles and local edits block writes. Start a new
+trusted Codex session in the target project after installing.
+[Getting started](../../docs/getting-started.md)
 
 ## Run the handoff
 

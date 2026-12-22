@@ -14,6 +14,7 @@ D = deterministic CLI operation; S = composable agent skill; H = hybrid (skill +
 |---|---|---:|---|---|
 | grim-init | D | 0.1 | --mode greenfield/brownfield | consumer scaffold; protect existing files, dry-run |
 | grim-install-skills | D | 0.1 | --repo, --target optional | install or safely upgrade bundled `grim-*` skills into `.agents/skills` by default; record package version and SHA-256 per skill; refuse unowned collisions or local edits; preserve non-owned files |
+| grim-install-agents | D | 0.1 | --repo, --target optional, --dry-run | install or safely upgrade the four bundled Codex profiles in `.codex/agents`; track ownership and exact file hashes |
 | grim-doctor | D | 0.1 | configuration + runtime checks | actionable diagnostics, no required mutation |
 | grim-status | D | 0.1 | --change optional | validated readiness, scopes and blockers |
 | grim-constitution | H | 0.1 | create/revise proposed principles | constitution draft; human ratification |

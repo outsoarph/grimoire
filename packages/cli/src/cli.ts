@@ -4,10 +4,10 @@ import { fileURLToPath } from "node:url";
 import { configInspectionExitCode, inspectConfig, type Diagnostic, type ProjectConfig, type ProjectMode } from "../../core/src/config.ts";
 import { initializeProject } from "../../core/src/init.ts";
 import { ProjectPathError, resolveProjectRoot } from "../../core/src/project-root.ts";
-import { installSkills } from "../../core/src/skill-installer.ts";
+import { installAgents, installSkills } from "../../core/src/skill-installer.ts";
 import { executeArchiveCommand } from "./archive-command.ts";
 
-type Command = "grim-init" | "grim-status" | "grim-doctor" | "grim-install-skills" | "grim-archive";
+type Command = "grim-init" | "grim-status" | "grim-doctor" | "grim-install-skills" | "grim-install-agents" | "grim-archive";
 interface Options {
   repo?: string;
   target?: string;
@@ -39,6 +39,7 @@ const USAGE: Record<Command, string> = {
   "grim-status": "Usage: grim-status [--repo <path>] [--json]",
   "grim-doctor": "Usage: grim-doctor [--repo <path>] [--json]",
   "grim-install-skills": "Usage: grim-install-skills [--repo <path>] [--target <relative-path>] [--dry-run] [--json]",
+  "grim-install-agents": "Usage: grim-install-agents [--repo <path>] [--target <relative-path>] [--dry-run] [--json]",
   "grim-archive": "Usage: grim-archive --change <change-id> --request <json-path> [--repo <path>] [--dry-run|--apply] --confirm-local-acceptance [--json]\nRequest JSON fields: schemaVersion, paths, acceptanceRecord, verificationReports. Archive and specification destinations are derived from the change ID and approved delta paths. The request is data-only and can live outside the repository. Local acceptance is limited to the current OS reviewer; protected team approval needs a provider adapter.",
 };
 
@@ -79,7 +80,9 @@ function parseOptions(command: Command, args: string[]): Options {
       modeSeen = true;
       index += 1;
     } else if (argument === "--target") {
-      if (command !== "grim-install-skills") throw new UsageError("--target is supported only by grim-install-skills.");
+      if (command !== "grim-install-skills" && command !== "grim-install-agents") {
+        throw new UsageError("--target requires grim-install-skills or grim-install-agents.");
+      }
       if (targetSeen) throw new UsageError("--target may be supplied only once.");
       const value = args[index + 1];
       if (!value || value.startsWith("--")) throw new UsageError("--target requires a relative path value.");
@@ -108,8 +111,8 @@ function parseOptions(command: Command, args: string[]): Options {
       options.apply = true;
       applySeen = true;
     } else if (argument === "--dry-run") {
-      if (command !== "grim-init" && command !== "grim-install-skills" && command !== "grim-archive") {
-        throw new UsageError("--dry-run is supported only by grim-init, grim-install-skills, and grim-archive.");
+      if (command !== "grim-init" && command !== "grim-install-skills" && command !== "grim-install-agents" && command !== "grim-archive") {
+        throw new UsageError("--dry-run requires grim-init, grim-install-skills, grim-install-agents, or grim-archive.");
       }
       if (dryRunSeen) throw new UsageError("--dry-run may be supplied only once.");
       options.dryRun = true;
@@ -289,7 +292,7 @@ function doctorResult(root: string): Envelope {
   }, findings);
 }
 
-function skillInstallResult(root: string, options: Options): Envelope {
+function installResult(command: "grim-install-skills" | "grim-install-agents", root: string, options: Options): Envelope {
   const packageRoot = join(dirname(fileURLToPath(import.meta.url)), "../../..");
   let version = "";
   try {
@@ -298,16 +301,20 @@ function skillInstallResult(root: string, options: Options): Envelope {
   } catch {
     // The installer returns a stable unavailable-source diagnostic below.
   }
-  const installed = installSkills(root, join(packageRoot, "skills"), version, options.target, options.dryRun);
-  return envelope("grim-install-skills", installed.ok, installed.exitCode, {
+  const agents = command === "grim-install-agents";
+  const label = agents ? "agent profiles" : "skills";
+  const installed = agents
+    ? installAgents(root, join(packageRoot, "examples/codex-handoff/.codex/agents"), version, options.target, options.dryRun)
+    : installSkills(root, join(packageRoot, "skills"), version, options.target, options.dryRun);
+  return envelope(command, installed.ok, installed.exitCode, {
     ...installed.data,
     message: installed.ok
       ? installed.data.state === "planned"
-        ? "Dry-run completed; no skill files were written."
+        ? `Dry-run completed; no ${label} were written.`
         : installed.data.state === "already-installed"
-          ? "The bundled skills are current."
-          : "Grimoire skills installed or updated."
-      : "Skill installation was blocked; no unrelated files were changed.",
+          ? `The bundled ${label} are current.`
+          : `Grimoire ${label} installed or updated.`
+      : `Installation of Grimoire ${label} was blocked.`,
   }, installed.diagnostics);
 }
 
@@ -364,8 +371,8 @@ export function run(command: Command): number {
     }, initialized.diagnostics);
   } else if (command === "grim-status") {
     result = statusResult(root);
-  } else if (command === "grim-install-skills") {
-    result = skillInstallResult(root, options);
+  } else if (command === "grim-install-skills" || command === "grim-install-agents") {
+    result = installResult(command, root, options);
   } else if (command === "grim-archive") {
     const archive = executeArchiveCommand(root, {
       changeId: options.change as string,
