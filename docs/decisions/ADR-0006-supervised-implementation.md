@@ -32,3 +32,9 @@ rollout, including automatic use of ready authorized bindings in integrated mode
 preservation of valid partial results and separate permission for local fallback.
 Report partial only when accepted executable contributions coexist with fallback.
 Phase C's synthetic pilot remains unchanged.
+
+The proposed Option C precedence refinement in ADR-0005 applies to these future
+advisory contributions only within their separately reviewed and authorized
+scope. It does not revise the native task selection, enforcement, registered
+checks, journal, evidence or independent verification contracts. The current
+template continues to prohibit upstream invocation; no new binding is declared.

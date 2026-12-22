@@ -15,6 +15,10 @@
 | PB-IE-03 · PB-D02–PB-D06 | Revalidate the declaration, dependency closure, license clearance, pin, runtime and authority before invocation. Only a known safe optional absence or recoverable failure permits separately authorized local work on the missing contribution. Preserve valid outputs. | Missing optional GSD can yield local sequencing followed by authorized Writing Plans. A digest mismatch, missing grant for an attempted operation or uncertain effects blocks the affected work. Cancellation or expiry stops continuation. |
 | PB-IE-04 · PB-D07 | Report requested mode and actual outcome separately. For each contribution record applicability, provider and revision when known, attempt, evidence, accepted use, reason and remedy. Keep references distinct from executed contributions. | Accepted executable output with no fallback yields integrated. Mixed acceptance and fallback yields partial. No accepted executable output yields standalone with explicit choice or reason. A blocking gate overrides these outcomes. |
 
+### Proposed methodology precedence clarification (Option C)
+
+Within PB-IE-02, use the reviewed and authorized upstream methodology as primary only for its explicitly delegated contribution in integrated mode. Do not rerun a valid accepted contribution with native methodology merely because the latter differs. PB-IE-03 governs safe local completion of missing contributions; native constraints and canonical output contracts still apply. See ADR-0005's proposed precedence refinement. This is a proposed clarification of the integrated amendment, not a modification of the original ratified requirements, an expanded capability inventory or permission to acquire, activate or invoke dependencies.
+
 ### Original r2.1 provenance
 
 **Approved source baseline:** r2.1 SHA-256 `ad103c55728cf0c33f21be6f8f2ae902b06b2f5455c43d3f86401c08bc01b9c0` (prior to editorial integration-status and formatting adjustments).
