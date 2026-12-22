@@ -61,3 +61,12 @@ The original Phase A decisions and standalone Grimoire skill boundaries remain u
 Phase B establishes specification contracts only. Phase C — resolver and adapter implementation — and Phase D — controlled runtime verification — remain deferred.
 
 This specification does not authorize dependency acquisition, upstream invocation, implementation, distribution or release.
+
+
+## Subsequent decision — Phase C specification
+
+The owner approved Phase C specification r0.3.1 including PC-D01, PC-01–PC-07, PC-RR01–PC-RR06 and the PC-FR01–PC-FR03 corrections. See the [Phase C capability implementation contracts](../11-phase-c-capability-implementation-contracts.md) and tracking [#32](https://github.com/outsoarph/grimoire/issues/32). The preceding Phase A/B sections record their historical decisions; Phase B remains unchanged.
+
+Phase C defines reusable capability infrastructure and one optional, advisory-only, context-only synthetic pilot for the existing grim-clarify skill. The native method remains independent of upstream availability. The exact 41-file implementation planning ceiling and ordered slices PC-01 → PC-03 → PC-02 → PC-04 → PC-05 → PC-06 → PC-07 are preserved; this separate three-file documentation scope neither extends that ceiling nor grants write authority. PC-01 [#33](https://github.com/outsoarph/grimoire/issues/33) remains execution-blocked pending protected documentation integration, separately reviewed native task graph and explicit execution authorization. PC-02–PC-07 remain pending.
+
+This decision establishes specification contracts only. No dependency acquisition or installation, implementation, actual invocation, canonical mutation, distribution, release or merge is authorized. Phase D remains deferred. Existing protected checks and runtime-smoke/release gates remain unchanged.
