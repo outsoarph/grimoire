@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "changeId": "chg-d87debd8-3f7e-4afb-9c91-298f7f009bec",
+  "revision": 1,
+  "slug": "capability-binding",
+  "title": "PC-01 Capability Binding Declaration and Validation",
+  "mode": "brownfield",
+  "kind": "feature",
+  "risk": "high",
+  "baseCommit": "e13ab5dced85bbf2e51f5b99122720e1ecf7ae73",
+  "createdAt": "2026-12-22T03:03:00Z",
+  "source": {
+    "provider": "github",
+    "reference": "https://github.com/outsoarph/grimoire/issues/33"
+  },
+  "touchedCapabilities": [
+    "capability-binding"
+  ]
+}
