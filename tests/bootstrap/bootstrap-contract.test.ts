@@ -56,3 +56,6 @@ test("offline toolchain spike and Git timeout regression", { skip: process.platf
 
 // PC-01: the existing trusted contract entry discovers offline declaration cases.
 import "../capabilities/capability-binding.test.ts";
+
+// PC-03: discover the synthetic authority contract cases through the existing check.
+import "../capabilities/capability-authority.test.ts";
