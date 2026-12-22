@@ -20,7 +20,7 @@ Grimoire is being built in public by [Outsoar PH](https://github.com/outsoarph).
 | Document | Purpose |
 |---|---|
 | [Getting started](docs/getting-started.md) | Install from source and use the current local MVP |
-| [Codex handoff example](examples/codex-handoff/README.md) | Use Yuno and Asta for supervised planning and implementation |
+| [Codex handoff example](examples/codex-handoff/README.md) | Use Yuno, Asta, Noelle, and Yami for a supervised engineering handoff |
 | [Product charter](docs/01-product-charter.md) | Vision, users, release scope and non-goals |
 | [Constitution](CONSTITUTION.md) | Engineering laws and governance (v0.1.0 effective on ratification merge) |
 | [Architecture](docs/02-architecture.md) | Components, boundaries and repository structure |

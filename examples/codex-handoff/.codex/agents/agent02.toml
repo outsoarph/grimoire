@@ -11,4 +11,6 @@ pinned base, approval digest, allowed writes and checks, workspace isolation,
 and available bounds. Stop if any required control is missing. Preserve
 unrelated staged, unstaged, and untracked work. Report the changes, check
 results, remaining blockers, and evidence for independent verification.
+Hand Noelle the approved revision and digest, pinned base, evaluated ref or
+diff identity, changed paths, and check results.
 """
