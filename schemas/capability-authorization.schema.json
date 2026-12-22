@@ -1,0 +1,3330 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Grimoire capability authorization v1",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "const": "1"
+    },
+    "authorizationId": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)*$(?![\\s\\S])"
+    },
+    "authoritySource": {
+      "type": "string",
+      "enum": [
+        "human",
+        "policy",
+        "delegated"
+      ]
+    },
+    "authorizedBy": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "human",
+            "agent",
+            "policy-service"
+          ]
+        },
+        "principalId": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)*$(?![\\s\\S])"
+        },
+        "identityRef": {
+          "type": "object",
+          "properties": {
+            "source": {
+              "type": "object",
+              "properties": {
+                "repository": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9.-]+/[A-Za-z0-9._/-]+$(?![\\s\\S])"
+                },
+                "commit": {
+                  "type": "string",
+                  "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$(?![\\s\\S])"
+                },
+                "path": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9._/-]+$(?![\\s\\S])"
+                }
+              },
+              "required": [
+                "repository",
+                "commit",
+                "path"
+              ],
+              "additionalProperties": false
+            },
+            "integrity": {
+              "type": "object",
+              "properties": {
+                "algorithm": {
+                  "const": "sha256"
+                },
+                "digest": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$(?![\\s\\S])"
+                }
+              },
+              "required": [
+                "algorithm",
+                "digest"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "source",
+            "integrity"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "kind",
+        "principalId",
+        "identityRef"
+      ],
+      "additionalProperties": false
+    },
+    "authorizedSubject": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "human",
+            "agent",
+            "policy-service"
+          ]
+        },
+        "principalId": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)*$(?![\\s\\S])"
+        },
+        "identityRef": {
+          "type": "object",
+          "properties": {
+            "source": {
+              "type": "object",
+              "properties": {
+                "repository": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9.-]+/[A-Za-z0-9._/-]+$(?![\\s\\S])"
+                },
+                "commit": {
+                  "type": "string",
+                  "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$(?![\\s\\S])"
+                },
+                "path": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9._/-]+$(?![\\s\\S])"
+                }
+              },
+              "required": [
+                "repository",
+                "commit",
+                "path"
+              ],
+              "additionalProperties": false
+            },
+            "integrity": {
+              "type": "object",
+              "properties": {
+                "algorithm": {
+                  "const": "sha256"
+                },
+                "digest": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$(?![\\s\\S])"
+                }
+              },
+              "required": [
+                "algorithm",
+                "digest"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "source",
+            "integrity"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "kind",
+        "principalId",
+        "identityRef"
+      ],
+      "additionalProperties": false
+    },
+    "approvalEvidenceRef": {
+      "type": "object",
+      "properties": {
+        "evidenceId": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)*$(?![\\s\\S])"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$(?![\\s\\S])"
+        }
+      },
+      "required": [
+        "evidenceId",
+        "digest"
+      ],
+      "additionalProperties": false
+    },
+    "projectScope": {
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)*$(?![\\s\\S])"
+        },
+        "projectRef": {
+          "type": "object",
+          "properties": {
+            "source": {
+              "type": "object",
+              "properties": {
+                "repository": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9.-]+/[A-Za-z0-9._/-]+$(?![\\s\\S])"
+                },
+                "commit": {
+                  "type": "string",
+                  "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$(?![\\s\\S])"
+                },
+                "path": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9._/-]+$(?![\\s\\S])"
+                }
+              },
+              "required": [
+                "repository",
+                "commit",
+                "path"
+              ],
+              "additionalProperties": false
+            },
+            "integrity": {
+              "type": "object",
+              "properties": {
+                "algorithm": {
+                  "const": "sha256"
+                },
+                "digest": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$(?![\\s\\S])"
+                }
+              },
+              "required": [
+                "algorithm",
+                "digest"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "source",
+            "integrity"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "projectId",
+        "projectRef"
+      ],
+      "additionalProperties": false
+    },
+    "taskScope": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "project",
+            "task"
+          ]
+        },
+        "taskId": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)*$(?![\\s\\S])"
+        },
+        "taskRef": {
+          "type": "object",
+          "properties": {
+            "source": {
+              "type": "object",
+              "properties": {
+                "repository": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9.-]+/[A-Za-z0-9._/-]+$(?![\\s\\S])"
+                },
+                "commit": {
+                  "type": "string",
+                  "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$(?![\\s\\S])"
+                },
+                "path": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9._/-]+$(?![\\s\\S])"
+                }
+              },
+              "required": [
+                "repository",
+                "commit",
+                "path"
+              ],
+              "additionalProperties": false
+            },
+            "integrity": {
+              "type": "object",
+              "properties": {
+                "algorithm": {
+                  "const": "sha256"
+                },
+                "digest": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$(?![\\s\\S])"
+                }
+              },
+              "required": [
+                "algorithm",
+                "digest"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "source",
+            "integrity"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "additionalProperties": false,
+      "if": {
+        "properties": {
+          "kind": {
+            "const": "task"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "taskId",
+          "taskRef"
+        ]
+      },
+      "else": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "const": "project"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "operationScope": {
+      "type": "object",
+      "properties": {
+        "gate": {
+          "type": "string",
+          "enum": [
+            "DEPENDENCY_APPROVAL",
+            "BINDING_APPROVAL",
+            "ACQUISITION_AUTHORIZATION",
+            "RESOLUTION_AUTHORIZATION",
+            "INVOCATION_AUTHORIZATION",
+            "RESULT_VALIDATION",
+            "ARTIFACT_MUTATION_AUTHORIZATION",
+            "HUMAN_ACCEPTANCE",
+            "INTEGRATION_AUTHORIZATION",
+            "RELEASE_AUTHORIZATION"
+          ]
+        },
+        "actionId": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)*$(?![\\s\\S])"
+        },
+        "targetRefs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "source": {
+                "type": "object",
+                "properties": {
+                  "repository": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9.-]+/[A-Za-z0-9._/-]+$(?![\\s\\S])"
+                  },
+                  "commit": {
+                    "type": "string",
+                    "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$(?![\\s\\S])"
+                  },
+                  "path": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9._/-]+$(?![\\s\\S])"
+                  }
+                },
+                "required": [
+                  "repository",
+                  "commit",
+                  "path"
+                ],
+                "additionalProperties": false
+              },
+              "integrity": {
+                "type": "object",
+                "properties": {
+                  "algorithm": {
+                    "const": "sha256"
+                  },
+                  "digest": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$(?![\\s\\S])"
+                  }
+                },
+                "required": [
+                  "algorithm",
+                  "digest"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "source",
+              "integrity"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "gate",
+        "actionId",
+        "targetRefs"
+      ],
+      "additionalProperties": false
+    },
+    "artifactIdentity": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "object",
+            "properties": {
+              "repository": {
+                "type": "string",
+                "pattern": "^[a-z0-9.-]+/[A-Za-z0-9._/-]+$(?![\\s\\S])"
+              },
+              "commit": {
+                "type": "string",
+                "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$(?![\\s\\S])"
+              },
+              "path": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9._/-]+$(?![\\s\\S])"
+              }
+            },
+            "required": [
+              "repository",
+              "commit",
+              "path"
+            ],
+            "additionalProperties": false
+          },
+          "integrity": {
+            "type": "object",
+            "properties": {
+              "algorithm": {
+                "const": "sha256"
+              },
+              "digest": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$(?![\\s\\S])"
+              }
+            },
+            "required": [
+              "algorithm",
+              "digest"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "source",
+          "integrity"
+        ],
+        "additionalProperties": false
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "bindingIdentity": {
+      "type": "object",
+      "properties": {
+        "bindingId": {
+          "type": "string",
+          "pattern": "^grim-[a-z0-9]+(?:-[a-z0-9]+)*(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+$(?![\\s\\S])"
+        },
+        "declarationRevision": {
+          "type": "object",
+          "properties": {
+            "source": {
+              "type": "object",
+              "properties": {
+                "repository": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9.-]+/[A-Za-z0-9._/-]+$(?![\\s\\S])"
+                },
+                "commit": {
+                  "type": "string",
+                  "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$(?![\\s\\S])"
+                },
+                "path": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9._/-]+$(?![\\s\\S])"
+                }
+              },
+              "required": [
+                "repository",
+                "commit",
+                "path"
+              ],
+              "additionalProperties": false
+            },
+            "integrity": {
+              "type": "object",
+              "properties": {
+                "algorithm": {
+                  "const": "sha256"
+                },
+                "digest": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$(?![\\s\\S])"
+                }
+              },
+              "required": [
+                "algorithm",
+                "digest"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "source",
+            "integrity"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "bindingId",
+        "declarationRevision"
+      ],
+      "additionalProperties": false
+    },
+    "dependencyIdentity": {
+      "type": "object",
+      "properties": {
+        "primary": {
+          "type": "object",
+          "properties": {
+            "source": {
+              "type": "object",
+              "properties": {
+                "repository": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9.-]+/[A-Za-z0-9._/-]+$(?![\\s\\S])"
+                },
+                "commit": {
+                  "type": "string",
+                  "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$(?![\\s\\S])"
+                },
+                "path": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9._/-]+$(?![\\s\\S])"
+                }
+              },
+              "required": [
+                "repository",
+                "commit",
+                "path"
+              ],
+              "additionalProperties": false
+            },
+            "integrity": {
+              "type": "object",
+              "properties": {
+                "algorithm": {
+                  "const": "sha256"
+                },
+                "digest": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$(?![\\s\\S])"
+                }
+              },
+              "required": [
+                "algorithm",
+                "digest"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "source",
+            "integrity"
+          ],
+          "additionalProperties": false
+        },
+        "closureRef": {
+          "type": "object",
+          "properties": {
+            "source": {
+              "type": "object",
+              "properties": {
+                "repository": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9.-]+/[A-Za-z0-9._/-]+$(?![\\s\\S])"
+                },
+                "commit": {
+                  "type": "string",
+                  "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$(?![\\s\\S])"
+                },
+                "path": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9._/-]+$(?![\\s\\S])"
+                }
+              },
+              "required": [
+                "repository",
+                "commit",
+                "path"
+              ],
+              "additionalProperties": false
+            },
+            "integrity": {
+              "type": "object",
+              "properties": {
+                "algorithm": {
+                  "const": "sha256"
+                },
+                "digest": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$(?![\\s\\S])"
+                }
+              },
+              "required": [
+                "algorithm",
+                "digest"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "source",
+            "integrity"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "primary",
+        "closureRef"
+      ],
+      "additionalProperties": false
+    },
+    "policyRef": {
+      "type": "object",
+      "properties": {
+        "source": {
+          "type": "object",
+          "properties": {
+            "repository": {
+              "type": "string",
+              "pattern": "^[a-z0-9.-]+/[A-Za-z0-9._/-]+$(?![\\s\\S])"
+            },
+            "commit": {
+              "type": "string",
+              "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$(?![\\s\\S])"
+            },
+            "path": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._/-]+$(?![\\s\\S])"
+            }
+          },
+          "required": [
+            "repository",
+            "commit",
+            "path"
+          ],
+          "additionalProperties": false
+        },
+        "integrity": {
+          "type": "object",
+          "properties": {
+            "algorithm": {
+              "const": "sha256"
+            },
+            "digest": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$(?![\\s\\S])"
+            }
+          },
+          "required": [
+            "algorithm",
+            "digest"
+          ],
+          "additionalProperties": false
+        },
+        "version": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$(?![\\s\\S])"
+        }
+      },
+      "required": [
+        "source",
+        "integrity",
+        "version"
+      ],
+      "additionalProperties": false
+    },
+    "permissions": {
+      "type": "object",
+      "properties": {
+        "context": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "scopeId": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)*$(?![\\s\\S])"
+              },
+              "scopeRef": {
+                "type": "object",
+                "properties": {
+                  "source": {
+                    "type": "object",
+                    "properties": {
+                      "repository": {
+                        "type": "string",
+                        "pattern": "^[a-z0-9.-]+/[A-Za-z0-9._/-]+$(?![\\s\\S])"
+                      },
+                      "commit": {
+                        "type": "string",
+                        "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$(?![\\s\\S])"
+                      },
+                      "path": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9._/-]+$(?![\\s\\S])"
+                      }
+                    },
+                    "required": [
+                      "repository",
+                      "commit",
+                      "path"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "integrity": {
+                    "type": "object",
+                    "properties": {
+                      "algorithm": {
+                        "const": "sha256"
+                      },
+                      "digest": {
+                        "type": "string",
+                        "pattern": "^[0-9a-f]{64}$(?![\\s\\S])"
+                      }
+                    },
+                    "required": [
+                      "algorithm",
+                      "digest"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "version": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$(?![\\s\\S])"
+                  }
+                },
+                "required": [
+                  "source",
+                  "integrity",
+                  "version"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "scopeId",
+              "scopeRef"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 0,
+          "uniqueItems": true
+        },
+        "filesystemRead": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "scopeId": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)*$(?![\\s\\S])"
+              },
+              "scopeRef": {
+                "type": "object",
+                "properties": {
+                  "source": {
+                    "type": "object",
+                    "properties": {
+                      "repository": {
+                        "type": "string",
+                        "pattern": "^[a-z0-9.-]+/[A-Za-z0-9._/-]+$(?![\\s\\S])"
+                      },
+                      "commit": {
+                        "type": "string",
+                        "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$(?![\\s\\S])"
+                      },
+                      "path": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9._/-]+$(?![\\s\\S])"
+                      }
+                    },
+                    "required": [
+                      "repository",
+                      "commit",
+                      "path"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "integrity": {
+                    "type": "object",
+                    "properties": {
+                      "algorithm": {
+                        "const": "sha256"
+                      },
+                      "digest": {
+                        "type": "string",
+                        "pattern": "^[0-9a-f]{64}$(?![\\s\\S])"
+                      }
+                    },
+                    "required": [
+                      "algorithm",
+                      "digest"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "version": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$(?![\\s\\S])"
+                  }
+                },
+                "required": [
+                  "source",
+                  "integrity",
+                  "version"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "scopeId",
+              "scopeRef"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 0,
+          "uniqueItems": true
+        },
+        "filesystemWrite": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "scopeId": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)*$(?![\\s\\S])"
+              },
+              "scopeRef": {
+                "type": "object",
+                "properties": {
+                  "source": {
+                    "type": "object",
+                    "properties": {
+                      "repository": {
+                        "type": "string",
+                        "pattern": "^[a-z0-9.-]+/[A-Za-z0-9._/-]+$(?![\\s\\S])"
+                      },
+                      "commit": {
+                        "type": "string",
+                        "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$(?![\\s\\S])"
+                      },
+                      "path": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9._/-]+$(?![\\s\\S])"
+                      }
+                    },
+                    "required": [
+                      "repository",
+                      "commit",
+                      "path"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "integrity": {
+                    "type": "object",
+                    "properties": {
+                      "algorithm": {
+                        "const": "sha256"
+                      },
+                      "digest": {
+                        "type": "string",
+                        "pattern": "^[0-9a-f]{64}$(?![\\s\\S])"
+                      }
+                    },
+                    "required": [
+                      "algorithm",
+                      "digest"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "version": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$(?![\\s\\S])"
+                  }
+                },
+                "required": [
+                  "source",
+                  "integrity",
+                  "version"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "scopeId",
+              "scopeRef"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 0,
+          "uniqueItems": true
+        },
+        "network": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "scopeId": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)*$(?![\\s\\S])"
+              },
+              "scopeRef": {
+                "type": "object",
+                "properties": {
+                  "source": {
+                    "type": "object",
+                    "properties": {
+                      "repository": {
+                        "type": "string",
+                        "pattern": "^[a-z0-9.-]+/[A-Za-z0-9._/-]+$(?![\\s\\S])"
+                      },
+                      "commit": {
+                        "type": "string",
+                        "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$(?![\\s\\S])"
+                      },
+                      "path": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9._/-]+$(?![\\s\\S])"
+                      }
+                    },
+                    "required": [
+                      "repository",
+                      "commit",
+                      "path"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "integrity": {
+                    "type": "object",
+                    "properties": {
+                      "algorithm": {
+                        "const": "sha256"
+                      },
+                      "digest": {
+                        "type": "string",
+                        "pattern": "^[0-9a-f]{64}$(?![\\s\\S])"
+                      }
+                    },
+                    "required": [
+                      "algorithm",
+                      "digest"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "version": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$(?![\\s\\S])"
+                  }
+                },
+                "required": [
+                  "source",
+                  "integrity",
+                  "version"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "scopeId",
+              "scopeRef"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 0,
+          "uniqueItems": true
+        },
+        "tools": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "scopeId": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)*$(?![\\s\\S])"
+              },
+              "scopeRef": {
+                "type": "object",
+                "properties": {
+                  "source": {
+                    "type": "object",
+                    "properties": {
+                      "repository": {
+                        "type": "string",
+                        "pattern": "^[a-z0-9.-]+/[A-Za-z0-9._/-]+$(?![\\s\\S])"
+                      },
+                      "commit": {
+                        "type": "string",
+                        "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$(?![\\s\\S])"
+                      },
+                      "path": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9._/-]+$(?![\\s\\S])"
+                      }
+                    },
+                    "required": [
+                      "repository",
+                      "commit",
+                      "path"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "integrity": {
+                    "type": "object",
+                    "properties": {
+                      "algorithm": {
+                        "const": "sha256"
+                      },
+                      "digest": {
+                        "type": "string",
+                        "pattern": "^[0-9a-f]{64}$(?![\\s\\S])"
+                      }
+                    },
+                    "required": [
+                      "algorithm",
+                      "digest"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "version": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$(?![\\s\\S])"
+                  }
+                },
+                "required": [
+                  "source",
+                  "integrity",
+                  "version"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "scopeId",
+              "scopeRef"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 0,
+          "uniqueItems": true
+        },
+        "externalProviderOperations": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "scopeId": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)*$(?![\\s\\S])"
+              },
+              "scopeRef": {
+                "type": "object",
+                "properties": {
+                  "source": {
+                    "type": "object",
+                    "properties": {
+                      "repository": {
+                        "type": "string",
+                        "pattern": "^[a-z0-9.-]+/[A-Za-z0-9._/-]+$(?![\\s\\S])"
+                      },
+                      "commit": {
+                        "type": "string",
+                        "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$(?![\\s\\S])"
+                      },
+                      "path": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9._/-]+$(?![\\s\\S])"
+                      }
+                    },
+                    "required": [
+                      "repository",
+                      "commit",
+                      "path"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "integrity": {
+                    "type": "object",
+                    "properties": {
+                      "algorithm": {
+                        "const": "sha256"
+                      },
+                      "digest": {
+                        "type": "string",
+                        "pattern": "^[0-9a-f]{64}$(?![\\s\\S])"
+                      }
+                    },
+                    "required": [
+                      "algorithm",
+                      "digest"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "version": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$(?![\\s\\S])"
+                  }
+                },
+                "required": [
+                  "source",
+                  "integrity",
+                  "version"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "scopeId",
+              "scopeRef"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 0,
+          "uniqueItems": true
+        },
+        "delegation": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "scopeId": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)*$(?![\\s\\S])"
+              },
+              "scopeRef": {
+                "type": "object",
+                "properties": {
+                  "source": {
+                    "type": "object",
+                    "properties": {
+                      "repository": {
+                        "type": "string",
+                        "pattern": "^[a-z0-9.-]+/[A-Za-z0-9._/-]+$(?![\\s\\S])"
+                      },
+                      "commit": {
+                        "type": "string",
+                        "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$(?![\\s\\S])"
+                      },
+                      "path": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9._/-]+$(?![\\s\\S])"
+                      }
+                    },
+                    "required": [
+                      "repository",
+                      "commit",
+                      "path"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "integrity": {
+                    "type": "object",
+                    "properties": {
+                      "algorithm": {
+                        "const": "sha256"
+                      },
+                      "digest": {
+                        "type": "string",
+                        "pattern": "^[0-9a-f]{64}$(?![\\s\\S])"
+                      }
+                    },
+                    "required": [
+                      "algorithm",
+                      "digest"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "version": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$(?![\\s\\S])"
+                  }
+                },
+                "required": [
+                  "source",
+                  "integrity",
+                  "version"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "scopeId",
+              "scopeRef"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 0,
+          "uniqueItems": true
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "constraints": {
+      "type": "object",
+      "properties": {
+        "constraintRef": {
+          "type": "object",
+          "properties": {
+            "source": {
+              "type": "object",
+              "properties": {
+                "repository": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9.-]+/[A-Za-z0-9._/-]+$(?![\\s\\S])"
+                },
+                "commit": {
+                  "type": "string",
+                  "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$(?![\\s\\S])"
+                },
+                "path": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9._/-]+$(?![\\s\\S])"
+                }
+              },
+              "required": [
+                "repository",
+                "commit",
+                "path"
+              ],
+              "additionalProperties": false
+            },
+            "integrity": {
+              "type": "object",
+              "properties": {
+                "algorithm": {
+                  "const": "sha256"
+                },
+                "digest": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$(?![\\s\\S])"
+                }
+              },
+              "required": [
+                "algorithm",
+                "digest"
+              ],
+              "additionalProperties": false
+            },
+            "version": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$(?![\\s\\S])"
+            }
+          },
+          "required": [
+            "source",
+            "integrity",
+            "version"
+          ],
+          "additionalProperties": false
+        },
+        "runtimeRef": {
+          "type": "object",
+          "properties": {
+            "source": {
+              "type": "object",
+              "properties": {
+                "repository": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9.-]+/[A-Za-z0-9._/-]+$(?![\\s\\S])"
+                },
+                "commit": {
+                  "type": "string",
+                  "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$(?![\\s\\S])"
+                },
+                "path": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9._/-]+$(?![\\s\\S])"
+                }
+              },
+              "required": [
+                "repository",
+                "commit",
+                "path"
+              ],
+              "additionalProperties": false
+            },
+            "integrity": {
+              "type": "object",
+              "properties": {
+                "algorithm": {
+                  "const": "sha256"
+                },
+                "digest": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$(?![\\s\\S])"
+                }
+              },
+              "required": [
+                "algorithm",
+                "digest"
+              ],
+              "additionalProperties": false
+            },
+            "version": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$(?![\\s\\S])"
+            }
+          },
+          "required": [
+            "source",
+            "integrity",
+            "version"
+          ],
+          "additionalProperties": false
+        },
+        "budgets": {
+          "type": "object",
+          "properties": {
+            "source": {
+              "type": "object",
+              "properties": {
+                "repository": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9.-]+/[A-Za-z0-9._/-]+$(?![\\s\\S])"
+                },
+                "commit": {
+                  "type": "string",
+                  "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$(?![\\s\\S])"
+                },
+                "path": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9._/-]+$(?![\\s\\S])"
+                }
+              },
+              "required": [
+                "repository",
+                "commit",
+                "path"
+              ],
+              "additionalProperties": false
+            },
+            "integrity": {
+              "type": "object",
+              "properties": {
+                "algorithm": {
+                  "const": "sha256"
+                },
+                "digest": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$(?![\\s\\S])"
+                }
+              },
+              "required": [
+                "algorithm",
+                "digest"
+              ],
+              "additionalProperties": false
+            },
+            "version": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$(?![\\s\\S])"
+            }
+          },
+          "required": [
+            "source",
+            "integrity",
+            "version"
+          ],
+          "additionalProperties": false
+        },
+        "retry": {
+          "type": "object",
+          "properties": {
+            "source": {
+              "type": "object",
+              "properties": {
+                "repository": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9.-]+/[A-Za-z0-9._/-]+$(?![\\s\\S])"
+                },
+                "commit": {
+                  "type": "string",
+                  "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$(?![\\s\\S])"
+                },
+                "path": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9._/-]+$(?![\\s\\S])"
+                }
+              },
+              "required": [
+                "repository",
+                "commit",
+                "path"
+              ],
+              "additionalProperties": false
+            },
+            "integrity": {
+              "type": "object",
+              "properties": {
+                "algorithm": {
+                  "const": "sha256"
+                },
+                "digest": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$(?![\\s\\S])"
+                }
+              },
+              "required": [
+                "algorithm",
+                "digest"
+              ],
+              "additionalProperties": false
+            },
+            "version": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$(?![\\s\\S])"
+            }
+          },
+          "required": [
+            "source",
+            "integrity",
+            "version"
+          ],
+          "additionalProperties": false
+        },
+        "cancellation": {
+          "type": "object",
+          "properties": {
+            "source": {
+              "type": "object",
+              "properties": {
+                "repository": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9.-]+/[A-Za-z0-9._/-]+$(?![\\s\\S])"
+                },
+                "commit": {
+                  "type": "string",
+                  "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$(?![\\s\\S])"
+                },
+                "path": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9._/-]+$(?![\\s\\S])"
+                }
+              },
+              "required": [
+                "repository",
+                "commit",
+                "path"
+              ],
+              "additionalProperties": false
+            },
+            "integrity": {
+              "type": "object",
+              "properties": {
+                "algorithm": {
+                  "const": "sha256"
+                },
+                "digest": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$(?![\\s\\S])"
+                }
+              },
+              "required": [
+                "algorithm",
+                "digest"
+              ],
+              "additionalProperties": false
+            },
+            "version": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$(?![\\s\\S])"
+            }
+          },
+          "required": [
+            "source",
+            "integrity",
+            "version"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "constraintRef"
+      ],
+      "additionalProperties": false
+    },
+    "delegationPolicy": {
+      "type": "object",
+      "properties": {
+        "allowed": {
+          "type": "boolean"
+        },
+        "remainingDepth": {
+          "type": "string",
+          "pattern": "^(?:[0-9]|1[0-6])$(?![\\s\\S])"
+        },
+        "allowedSubjects": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "human",
+                  "agent",
+                  "policy-service"
+                ]
+              },
+              "principalId": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)*$(?![\\s\\S])"
+              },
+              "identityRef": {
+                "type": "object",
+                "properties": {
+                  "source": {
+                    "type": "object",
+                    "properties": {
+                      "repository": {
+                        "type": "string",
+                        "pattern": "^[a-z0-9.-]+/[A-Za-z0-9._/-]+$(?![\\s\\S])"
+                      },
+                      "commit": {
+                        "type": "string",
+                        "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$(?![\\s\\S])"
+                      },
+                      "path": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9._/-]+$(?![\\s\\S])"
+                      }
+                    },
+                    "required": [
+                      "repository",
+                      "commit",
+                      "path"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "integrity": {
+                    "type": "object",
+                    "properties": {
+                      "algorithm": {
+                        "const": "sha256"
+                      },
+                      "digest": {
+                        "type": "string",
+                        "pattern": "^[0-9a-f]{64}$(?![\\s\\S])"
+                      }
+                    },
+                    "required": [
+                      "algorithm",
+                      "digest"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "source",
+                  "integrity"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "kind",
+              "principalId",
+              "identityRef"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 0,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "allowed",
+        "remainingDepth",
+        "allowedSubjects"
+      ],
+      "additionalProperties": false
+    },
+    "parentAuthorizationRef": {
+      "type": "object",
+      "properties": {
+        "authorizationId": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)*$(?![\\s\\S])"
+        },
+        "grantDigest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$(?![\\s\\S])"
+        }
+      },
+      "required": [
+        "authorizationId",
+        "grantDigest"
+      ],
+      "additionalProperties": false
+    },
+    "issuedAt": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$(?![\\s\\S])"
+    },
+    "validFrom": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$(?![\\s\\S])"
+    },
+    "expiresAt": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$(?![\\s\\S])"
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "authorizationId",
+    "authoritySource",
+    "authorizedBy",
+    "authorizedSubject",
+    "approvalEvidenceRef",
+    "projectScope",
+    "taskScope",
+    "operationScope",
+    "artifactIdentity",
+    "policyRef",
+    "permissions",
+    "constraints",
+    "delegationPolicy",
+    "issuedAt",
+    "validFrom",
+    "expiresAt"
+  ],
+  "additionalProperties": false,
+  "if": {
+    "properties": {
+      "authoritySource": {
+        "const": "delegated"
+      }
+    }
+  },
+  "then": {
+    "required": [
+      "parentAuthorizationRef"
+    ]
+  },
+  "else": {
+    "type": "object",
+    "properties": {
+      "schemaVersion": {
+        "const": "1"
+      },
+      "authorizationId": {
+        "type": "string",
+        "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)*$(?![\\s\\S])"
+      },
+      "authoritySource": {
+        "type": "string",
+        "enum": [
+          "human",
+          "policy",
+          "delegated"
+        ]
+      },
+      "authorizedBy": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "human",
+              "agent",
+              "policy-service"
+            ]
+          },
+          "principalId": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)*$(?![\\s\\S])"
+          },
+          "identityRef": {
+            "type": "object",
+            "properties": {
+              "source": {
+                "type": "object",
+                "properties": {
+                  "repository": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9.-]+/[A-Za-z0-9._/-]+$(?![\\s\\S])"
+                  },
+                  "commit": {
+                    "type": "string",
+                    "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$(?![\\s\\S])"
+                  },
+                  "path": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9._/-]+$(?![\\s\\S])"
+                  }
+                },
+                "required": [
+                  "repository",
+                  "commit",
+                  "path"
+                ],
+                "additionalProperties": false
+              },
+              "integrity": {
+                "type": "object",
+                "properties": {
+                  "algorithm": {
+                    "const": "sha256"
+                  },
+                  "digest": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$(?![\\s\\S])"
+                  }
+                },
+                "required": [
+                  "algorithm",
+                  "digest"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "source",
+              "integrity"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "kind",
+          "principalId",
+          "identityRef"
+        ],
+        "additionalProperties": false
+      },
+      "authorizedSubject": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "human",
+              "agent",
+              "policy-service"
+            ]
+          },
+          "principalId": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)*$(?![\\s\\S])"
+          },
+          "identityRef": {
+            "type": "object",
+            "properties": {
+              "source": {
+                "type": "object",
+                "properties": {
+                  "repository": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9.-]+/[A-Za-z0-9._/-]+$(?![\\s\\S])"
+                  },
+                  "commit": {
+                    "type": "string",
+                    "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$(?![\\s\\S])"
+                  },
+                  "path": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9._/-]+$(?![\\s\\S])"
+                  }
+                },
+                "required": [
+                  "repository",
+                  "commit",
+                  "path"
+                ],
+                "additionalProperties": false
+              },
+              "integrity": {
+                "type": "object",
+                "properties": {
+                  "algorithm": {
+                    "const": "sha256"
+                  },
+                  "digest": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$(?![\\s\\S])"
+                  }
+                },
+                "required": [
+                  "algorithm",
+                  "digest"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "source",
+              "integrity"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "kind",
+          "principalId",
+          "identityRef"
+        ],
+        "additionalProperties": false
+      },
+      "approvalEvidenceRef": {
+        "type": "object",
+        "properties": {
+          "evidenceId": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)*$(?![\\s\\S])"
+          },
+          "digest": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$(?![\\s\\S])"
+          }
+        },
+        "required": [
+          "evidenceId",
+          "digest"
+        ],
+        "additionalProperties": false
+      },
+      "projectScope": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)*$(?![\\s\\S])"
+          },
+          "projectRef": {
+            "type": "object",
+            "properties": {
+              "source": {
+                "type": "object",
+                "properties": {
+                  "repository": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9.-]+/[A-Za-z0-9._/-]+$(?![\\s\\S])"
+                  },
+                  "commit": {
+                    "type": "string",
+                    "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$(?![\\s\\S])"
+                  },
+                  "path": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9._/-]+$(?![\\s\\S])"
+                  }
+                },
+                "required": [
+                  "repository",
+                  "commit",
+                  "path"
+                ],
+                "additionalProperties": false
+              },
+              "integrity": {
+                "type": "object",
+                "properties": {
+                  "algorithm": {
+                    "const": "sha256"
+                  },
+                  "digest": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$(?![\\s\\S])"
+                  }
+                },
+                "required": [
+                  "algorithm",
+                  "digest"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "source",
+              "integrity"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "projectId",
+          "projectRef"
+        ],
+        "additionalProperties": false
+      },
+      "taskScope": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "project",
+              "task"
+            ]
+          },
+          "taskId": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)*$(?![\\s\\S])"
+          },
+          "taskRef": {
+            "type": "object",
+            "properties": {
+              "source": {
+                "type": "object",
+                "properties": {
+                  "repository": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9.-]+/[A-Za-z0-9._/-]+$(?![\\s\\S])"
+                  },
+                  "commit": {
+                    "type": "string",
+                    "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$(?![\\s\\S])"
+                  },
+                  "path": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9._/-]+$(?![\\s\\S])"
+                  }
+                },
+                "required": [
+                  "repository",
+                  "commit",
+                  "path"
+                ],
+                "additionalProperties": false
+              },
+              "integrity": {
+                "type": "object",
+                "properties": {
+                  "algorithm": {
+                    "const": "sha256"
+                  },
+                  "digest": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$(?![\\s\\S])"
+                  }
+                },
+                "required": [
+                  "algorithm",
+                  "digest"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "source",
+              "integrity"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "additionalProperties": false,
+        "if": {
+          "properties": {
+            "kind": {
+              "const": "task"
+            }
+          }
+        },
+        "then": {
+          "required": [
+            "taskId",
+            "taskRef"
+          ]
+        },
+        "else": {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "const": "project"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "operationScope": {
+        "type": "object",
+        "properties": {
+          "gate": {
+            "type": "string",
+            "enum": [
+              "DEPENDENCY_APPROVAL",
+              "BINDING_APPROVAL",
+              "ACQUISITION_AUTHORIZATION",
+              "RESOLUTION_AUTHORIZATION",
+              "INVOCATION_AUTHORIZATION",
+              "RESULT_VALIDATION",
+              "ARTIFACT_MUTATION_AUTHORIZATION",
+              "HUMAN_ACCEPTANCE",
+              "INTEGRATION_AUTHORIZATION",
+              "RELEASE_AUTHORIZATION"
+            ]
+          },
+          "actionId": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)*$(?![\\s\\S])"
+          },
+          "targetRefs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "source": {
+                  "type": "object",
+                  "properties": {
+                    "repository": {
+                      "type": "string",
+                      "pattern": "^[a-z0-9.-]+/[A-Za-z0-9._/-]+$(?![\\s\\S])"
+                    },
+                    "commit": {
+                      "type": "string",
+                      "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$(?![\\s\\S])"
+                    },
+                    "path": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9._/-]+$(?![\\s\\S])"
+                    }
+                  },
+                  "required": [
+                    "repository",
+                    "commit",
+                    "path"
+                  ],
+                  "additionalProperties": false
+                },
+                "integrity": {
+                  "type": "object",
+                  "properties": {
+                    "algorithm": {
+                      "const": "sha256"
+                    },
+                    "digest": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{64}$(?![\\s\\S])"
+                    }
+                  },
+                  "required": [
+                    "algorithm",
+                    "digest"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "source",
+                "integrity"
+              ],
+              "additionalProperties": false
+            },
+            "minItems": 1,
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "gate",
+          "actionId",
+          "targetRefs"
+        ],
+        "additionalProperties": false
+      },
+      "artifactIdentity": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "source": {
+              "type": "object",
+              "properties": {
+                "repository": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9.-]+/[A-Za-z0-9._/-]+$(?![\\s\\S])"
+                },
+                "commit": {
+                  "type": "string",
+                  "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$(?![\\s\\S])"
+                },
+                "path": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9._/-]+$(?![\\s\\S])"
+                }
+              },
+              "required": [
+                "repository",
+                "commit",
+                "path"
+              ],
+              "additionalProperties": false
+            },
+            "integrity": {
+              "type": "object",
+              "properties": {
+                "algorithm": {
+                  "const": "sha256"
+                },
+                "digest": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$(?![\\s\\S])"
+                }
+              },
+              "required": [
+                "algorithm",
+                "digest"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "source",
+            "integrity"
+          ],
+          "additionalProperties": false
+        },
+        "minItems": 1,
+        "uniqueItems": true
+      },
+      "bindingIdentity": {
+        "type": "object",
+        "properties": {
+          "bindingId": {
+            "type": "string",
+            "pattern": "^grim-[a-z0-9]+(?:-[a-z0-9]+)*(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)+$(?![\\s\\S])"
+          },
+          "declarationRevision": {
+            "type": "object",
+            "properties": {
+              "source": {
+                "type": "object",
+                "properties": {
+                  "repository": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9.-]+/[A-Za-z0-9._/-]+$(?![\\s\\S])"
+                  },
+                  "commit": {
+                    "type": "string",
+                    "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$(?![\\s\\S])"
+                  },
+                  "path": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9._/-]+$(?![\\s\\S])"
+                  }
+                },
+                "required": [
+                  "repository",
+                  "commit",
+                  "path"
+                ],
+                "additionalProperties": false
+              },
+              "integrity": {
+                "type": "object",
+                "properties": {
+                  "algorithm": {
+                    "const": "sha256"
+                  },
+                  "digest": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$(?![\\s\\S])"
+                  }
+                },
+                "required": [
+                  "algorithm",
+                  "digest"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "source",
+              "integrity"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "bindingId",
+          "declarationRevision"
+        ],
+        "additionalProperties": false
+      },
+      "dependencyIdentity": {
+        "type": "object",
+        "properties": {
+          "primary": {
+            "type": "object",
+            "properties": {
+              "source": {
+                "type": "object",
+                "properties": {
+                  "repository": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9.-]+/[A-Za-z0-9._/-]+$(?![\\s\\S])"
+                  },
+                  "commit": {
+                    "type": "string",
+                    "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$(?![\\s\\S])"
+                  },
+                  "path": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9._/-]+$(?![\\s\\S])"
+                  }
+                },
+                "required": [
+                  "repository",
+                  "commit",
+                  "path"
+                ],
+                "additionalProperties": false
+              },
+              "integrity": {
+                "type": "object",
+                "properties": {
+                  "algorithm": {
+                    "const": "sha256"
+                  },
+                  "digest": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$(?![\\s\\S])"
+                  }
+                },
+                "required": [
+                  "algorithm",
+                  "digest"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "source",
+              "integrity"
+            ],
+            "additionalProperties": false
+          },
+          "closureRef": {
+            "type": "object",
+            "properties": {
+              "source": {
+                "type": "object",
+                "properties": {
+                  "repository": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9.-]+/[A-Za-z0-9._/-]+$(?![\\s\\S])"
+                  },
+                  "commit": {
+                    "type": "string",
+                    "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$(?![\\s\\S])"
+                  },
+                  "path": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9._/-]+$(?![\\s\\S])"
+                  }
+                },
+                "required": [
+                  "repository",
+                  "commit",
+                  "path"
+                ],
+                "additionalProperties": false
+              },
+              "integrity": {
+                "type": "object",
+                "properties": {
+                  "algorithm": {
+                    "const": "sha256"
+                  },
+                  "digest": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$(?![\\s\\S])"
+                  }
+                },
+                "required": [
+                  "algorithm",
+                  "digest"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "source",
+              "integrity"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "primary",
+          "closureRef"
+        ],
+        "additionalProperties": false
+      },
+      "policyRef": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "object",
+            "properties": {
+              "repository": {
+                "type": "string",
+                "pattern": "^[a-z0-9.-]+/[A-Za-z0-9._/-]+$(?![\\s\\S])"
+              },
+              "commit": {
+                "type": "string",
+                "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$(?![\\s\\S])"
+              },
+              "path": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9._/-]+$(?![\\s\\S])"
+              }
+            },
+            "required": [
+              "repository",
+              "commit",
+              "path"
+            ],
+            "additionalProperties": false
+          },
+          "integrity": {
+            "type": "object",
+            "properties": {
+              "algorithm": {
+                "const": "sha256"
+              },
+              "digest": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$(?![\\s\\S])"
+              }
+            },
+            "required": [
+              "algorithm",
+              "digest"
+            ],
+            "additionalProperties": false
+          },
+          "version": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$(?![\\s\\S])"
+          }
+        },
+        "required": [
+          "source",
+          "integrity",
+          "version"
+        ],
+        "additionalProperties": false
+      },
+      "permissions": {
+        "type": "object",
+        "properties": {
+          "context": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "scopeId": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)*$(?![\\s\\S])"
+                },
+                "scopeRef": {
+                  "type": "object",
+                  "properties": {
+                    "source": {
+                      "type": "object",
+                      "properties": {
+                        "repository": {
+                          "type": "string",
+                          "pattern": "^[a-z0-9.-]+/[A-Za-z0-9._/-]+$(?![\\s\\S])"
+                        },
+                        "commit": {
+                          "type": "string",
+                          "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$(?![\\s\\S])"
+                        },
+                        "path": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z0-9._/-]+$(?![\\s\\S])"
+                        }
+                      },
+                      "required": [
+                        "repository",
+                        "commit",
+                        "path"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "integrity": {
+                      "type": "object",
+                      "properties": {
+                        "algorithm": {
+                          "const": "sha256"
+                        },
+                        "digest": {
+                          "type": "string",
+                          "pattern": "^[0-9a-f]{64}$(?![\\s\\S])"
+                        }
+                      },
+                      "required": [
+                        "algorithm",
+                        "digest"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "version": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$(?![\\s\\S])"
+                    }
+                  },
+                  "required": [
+                    "source",
+                    "integrity",
+                    "version"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "scopeId",
+                "scopeRef"
+              ],
+              "additionalProperties": false
+            },
+            "minItems": 0,
+            "uniqueItems": true
+          },
+          "filesystemRead": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "scopeId": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)*$(?![\\s\\S])"
+                },
+                "scopeRef": {
+                  "type": "object",
+                  "properties": {
+                    "source": {
+                      "type": "object",
+                      "properties": {
+                        "repository": {
+                          "type": "string",
+                          "pattern": "^[a-z0-9.-]+/[A-Za-z0-9._/-]+$(?![\\s\\S])"
+                        },
+                        "commit": {
+                          "type": "string",
+                          "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$(?![\\s\\S])"
+                        },
+                        "path": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z0-9._/-]+$(?![\\s\\S])"
+                        }
+                      },
+                      "required": [
+                        "repository",
+                        "commit",
+                        "path"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "integrity": {
+                      "type": "object",
+                      "properties": {
+                        "algorithm": {
+                          "const": "sha256"
+                        },
+                        "digest": {
+                          "type": "string",
+                          "pattern": "^[0-9a-f]{64}$(?![\\s\\S])"
+                        }
+                      },
+                      "required": [
+                        "algorithm",
+                        "digest"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "version": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$(?![\\s\\S])"
+                    }
+                  },
+                  "required": [
+                    "source",
+                    "integrity",
+                    "version"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "scopeId",
+                "scopeRef"
+              ],
+              "additionalProperties": false
+            },
+            "minItems": 0,
+            "uniqueItems": true
+          },
+          "filesystemWrite": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "scopeId": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)*$(?![\\s\\S])"
+                },
+                "scopeRef": {
+                  "type": "object",
+                  "properties": {
+                    "source": {
+                      "type": "object",
+                      "properties": {
+                        "repository": {
+                          "type": "string",
+                          "pattern": "^[a-z0-9.-]+/[A-Za-z0-9._/-]+$(?![\\s\\S])"
+                        },
+                        "commit": {
+                          "type": "string",
+                          "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$(?![\\s\\S])"
+                        },
+                        "path": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z0-9._/-]+$(?![\\s\\S])"
+                        }
+                      },
+                      "required": [
+                        "repository",
+                        "commit",
+                        "path"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "integrity": {
+                      "type": "object",
+                      "properties": {
+                        "algorithm": {
+                          "const": "sha256"
+                        },
+                        "digest": {
+                          "type": "string",
+                          "pattern": "^[0-9a-f]{64}$(?![\\s\\S])"
+                        }
+                      },
+                      "required": [
+                        "algorithm",
+                        "digest"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "version": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$(?![\\s\\S])"
+                    }
+                  },
+                  "required": [
+                    "source",
+                    "integrity",
+                    "version"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "scopeId",
+                "scopeRef"
+              ],
+              "additionalProperties": false
+            },
+            "minItems": 0,
+            "uniqueItems": true
+          },
+          "network": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "scopeId": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)*$(?![\\s\\S])"
+                },
+                "scopeRef": {
+                  "type": "object",
+                  "properties": {
+                    "source": {
+                      "type": "object",
+                      "properties": {
+                        "repository": {
+                          "type": "string",
+                          "pattern": "^[a-z0-9.-]+/[A-Za-z0-9._/-]+$(?![\\s\\S])"
+                        },
+                        "commit": {
+                          "type": "string",
+                          "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$(?![\\s\\S])"
+                        },
+                        "path": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z0-9._/-]+$(?![\\s\\S])"
+                        }
+                      },
+                      "required": [
+                        "repository",
+                        "commit",
+                        "path"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "integrity": {
+                      "type": "object",
+                      "properties": {
+                        "algorithm": {
+                          "const": "sha256"
+                        },
+                        "digest": {
+                          "type": "string",
+                          "pattern": "^[0-9a-f]{64}$(?![\\s\\S])"
+                        }
+                      },
+                      "required": [
+                        "algorithm",
+                        "digest"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "version": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$(?![\\s\\S])"
+                    }
+                  },
+                  "required": [
+                    "source",
+                    "integrity",
+                    "version"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "scopeId",
+                "scopeRef"
+              ],
+              "additionalProperties": false
+            },
+            "minItems": 0,
+            "uniqueItems": true
+          },
+          "tools": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "scopeId": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)*$(?![\\s\\S])"
+                },
+                "scopeRef": {
+                  "type": "object",
+                  "properties": {
+                    "source": {
+                      "type": "object",
+                      "properties": {
+                        "repository": {
+                          "type": "string",
+                          "pattern": "^[a-z0-9.-]+/[A-Za-z0-9._/-]+$(?![\\s\\S])"
+                        },
+                        "commit": {
+                          "type": "string",
+                          "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$(?![\\s\\S])"
+                        },
+                        "path": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z0-9._/-]+$(?![\\s\\S])"
+                        }
+                      },
+                      "required": [
+                        "repository",
+                        "commit",
+                        "path"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "integrity": {
+                      "type": "object",
+                      "properties": {
+                        "algorithm": {
+                          "const": "sha256"
+                        },
+                        "digest": {
+                          "type": "string",
+                          "pattern": "^[0-9a-f]{64}$(?![\\s\\S])"
+                        }
+                      },
+                      "required": [
+                        "algorithm",
+                        "digest"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "version": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$(?![\\s\\S])"
+                    }
+                  },
+                  "required": [
+                    "source",
+                    "integrity",
+                    "version"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "scopeId",
+                "scopeRef"
+              ],
+              "additionalProperties": false
+            },
+            "minItems": 0,
+            "uniqueItems": true
+          },
+          "externalProviderOperations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "scopeId": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)*$(?![\\s\\S])"
+                },
+                "scopeRef": {
+                  "type": "object",
+                  "properties": {
+                    "source": {
+                      "type": "object",
+                      "properties": {
+                        "repository": {
+                          "type": "string",
+                          "pattern": "^[a-z0-9.-]+/[A-Za-z0-9._/-]+$(?![\\s\\S])"
+                        },
+                        "commit": {
+                          "type": "string",
+                          "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$(?![\\s\\S])"
+                        },
+                        "path": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z0-9._/-]+$(?![\\s\\S])"
+                        }
+                      },
+                      "required": [
+                        "repository",
+                        "commit",
+                        "path"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "integrity": {
+                      "type": "object",
+                      "properties": {
+                        "algorithm": {
+                          "const": "sha256"
+                        },
+                        "digest": {
+                          "type": "string",
+                          "pattern": "^[0-9a-f]{64}$(?![\\s\\S])"
+                        }
+                      },
+                      "required": [
+                        "algorithm",
+                        "digest"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "version": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$(?![\\s\\S])"
+                    }
+                  },
+                  "required": [
+                    "source",
+                    "integrity",
+                    "version"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "scopeId",
+                "scopeRef"
+              ],
+              "additionalProperties": false
+            },
+            "minItems": 0,
+            "uniqueItems": true
+          },
+          "delegation": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "scopeId": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)*$(?![\\s\\S])"
+                },
+                "scopeRef": {
+                  "type": "object",
+                  "properties": {
+                    "source": {
+                      "type": "object",
+                      "properties": {
+                        "repository": {
+                          "type": "string",
+                          "pattern": "^[a-z0-9.-]+/[A-Za-z0-9._/-]+$(?![\\s\\S])"
+                        },
+                        "commit": {
+                          "type": "string",
+                          "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$(?![\\s\\S])"
+                        },
+                        "path": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z0-9._/-]+$(?![\\s\\S])"
+                        }
+                      },
+                      "required": [
+                        "repository",
+                        "commit",
+                        "path"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "integrity": {
+                      "type": "object",
+                      "properties": {
+                        "algorithm": {
+                          "const": "sha256"
+                        },
+                        "digest": {
+                          "type": "string",
+                          "pattern": "^[0-9a-f]{64}$(?![\\s\\S])"
+                        }
+                      },
+                      "required": [
+                        "algorithm",
+                        "digest"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "version": {
+                      "type": "string",
+                      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$(?![\\s\\S])"
+                    }
+                  },
+                  "required": [
+                    "source",
+                    "integrity",
+                    "version"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "scopeId",
+                "scopeRef"
+              ],
+              "additionalProperties": false
+            },
+            "minItems": 0,
+            "uniqueItems": true
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "constraints": {
+        "type": "object",
+        "properties": {
+          "constraintRef": {
+            "type": "object",
+            "properties": {
+              "source": {
+                "type": "object",
+                "properties": {
+                  "repository": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9.-]+/[A-Za-z0-9._/-]+$(?![\\s\\S])"
+                  },
+                  "commit": {
+                    "type": "string",
+                    "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$(?![\\s\\S])"
+                  },
+                  "path": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9._/-]+$(?![\\s\\S])"
+                  }
+                },
+                "required": [
+                  "repository",
+                  "commit",
+                  "path"
+                ],
+                "additionalProperties": false
+              },
+              "integrity": {
+                "type": "object",
+                "properties": {
+                  "algorithm": {
+                    "const": "sha256"
+                  },
+                  "digest": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$(?![\\s\\S])"
+                  }
+                },
+                "required": [
+                  "algorithm",
+                  "digest"
+                ],
+                "additionalProperties": false
+              },
+              "version": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$(?![\\s\\S])"
+              }
+            },
+            "required": [
+              "source",
+              "integrity",
+              "version"
+            ],
+            "additionalProperties": false
+          },
+          "runtimeRef": {
+            "type": "object",
+            "properties": {
+              "source": {
+                "type": "object",
+                "properties": {
+                  "repository": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9.-]+/[A-Za-z0-9._/-]+$(?![\\s\\S])"
+                  },
+                  "commit": {
+                    "type": "string",
+                    "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$(?![\\s\\S])"
+                  },
+                  "path": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9._/-]+$(?![\\s\\S])"
+                  }
+                },
+                "required": [
+                  "repository",
+                  "commit",
+                  "path"
+                ],
+                "additionalProperties": false
+              },
+              "integrity": {
+                "type": "object",
+                "properties": {
+                  "algorithm": {
+                    "const": "sha256"
+                  },
+                  "digest": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$(?![\\s\\S])"
+                  }
+                },
+                "required": [
+                  "algorithm",
+                  "digest"
+                ],
+                "additionalProperties": false
+              },
+              "version": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$(?![\\s\\S])"
+              }
+            },
+            "required": [
+              "source",
+              "integrity",
+              "version"
+            ],
+            "additionalProperties": false
+          },
+          "budgets": {
+            "type": "object",
+            "properties": {
+              "source": {
+                "type": "object",
+                "properties": {
+                  "repository": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9.-]+/[A-Za-z0-9._/-]+$(?![\\s\\S])"
+                  },
+                  "commit": {
+                    "type": "string",
+                    "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$(?![\\s\\S])"
+                  },
+                  "path": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9._/-]+$(?![\\s\\S])"
+                  }
+                },
+                "required": [
+                  "repository",
+                  "commit",
+                  "path"
+                ],
+                "additionalProperties": false
+              },
+              "integrity": {
+                "type": "object",
+                "properties": {
+                  "algorithm": {
+                    "const": "sha256"
+                  },
+                  "digest": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$(?![\\s\\S])"
+                  }
+                },
+                "required": [
+                  "algorithm",
+                  "digest"
+                ],
+                "additionalProperties": false
+              },
+              "version": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$(?![\\s\\S])"
+              }
+            },
+            "required": [
+              "source",
+              "integrity",
+              "version"
+            ],
+            "additionalProperties": false
+          },
+          "retry": {
+            "type": "object",
+            "properties": {
+              "source": {
+                "type": "object",
+                "properties": {
+                  "repository": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9.-]+/[A-Za-z0-9._/-]+$(?![\\s\\S])"
+                  },
+                  "commit": {
+                    "type": "string",
+                    "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$(?![\\s\\S])"
+                  },
+                  "path": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9._/-]+$(?![\\s\\S])"
+                  }
+                },
+                "required": [
+                  "repository",
+                  "commit",
+                  "path"
+                ],
+                "additionalProperties": false
+              },
+              "integrity": {
+                "type": "object",
+                "properties": {
+                  "algorithm": {
+                    "const": "sha256"
+                  },
+                  "digest": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$(?![\\s\\S])"
+                  }
+                },
+                "required": [
+                  "algorithm",
+                  "digest"
+                ],
+                "additionalProperties": false
+              },
+              "version": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$(?![\\s\\S])"
+              }
+            },
+            "required": [
+              "source",
+              "integrity",
+              "version"
+            ],
+            "additionalProperties": false
+          },
+          "cancellation": {
+            "type": "object",
+            "properties": {
+              "source": {
+                "type": "object",
+                "properties": {
+                  "repository": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9.-]+/[A-Za-z0-9._/-]+$(?![\\s\\S])"
+                  },
+                  "commit": {
+                    "type": "string",
+                    "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$(?![\\s\\S])"
+                  },
+                  "path": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9._/-]+$(?![\\s\\S])"
+                  }
+                },
+                "required": [
+                  "repository",
+                  "commit",
+                  "path"
+                ],
+                "additionalProperties": false
+              },
+              "integrity": {
+                "type": "object",
+                "properties": {
+                  "algorithm": {
+                    "const": "sha256"
+                  },
+                  "digest": {
+                    "type": "string",
+                    "pattern": "^[0-9a-f]{64}$(?![\\s\\S])"
+                  }
+                },
+                "required": [
+                  "algorithm",
+                  "digest"
+                ],
+                "additionalProperties": false
+              },
+              "version": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$(?![\\s\\S])"
+              }
+            },
+            "required": [
+              "source",
+              "integrity",
+              "version"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "constraintRef"
+        ],
+        "additionalProperties": false
+      },
+      "delegationPolicy": {
+        "type": "object",
+        "properties": {
+          "allowed": {
+            "type": "boolean"
+          },
+          "remainingDepth": {
+            "type": "string",
+            "pattern": "^(?:[0-9]|1[0-6])$(?![\\s\\S])"
+          },
+          "allowedSubjects": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "human",
+                    "agent",
+                    "policy-service"
+                  ]
+                },
+                "principalId": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*(?:\\.[a-z0-9]+(?:-[a-z0-9]+)*)*$(?![\\s\\S])"
+                },
+                "identityRef": {
+                  "type": "object",
+                  "properties": {
+                    "source": {
+                      "type": "object",
+                      "properties": {
+                        "repository": {
+                          "type": "string",
+                          "pattern": "^[a-z0-9.-]+/[A-Za-z0-9._/-]+$(?![\\s\\S])"
+                        },
+                        "commit": {
+                          "type": "string",
+                          "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$(?![\\s\\S])"
+                        },
+                        "path": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z0-9._/-]+$(?![\\s\\S])"
+                        }
+                      },
+                      "required": [
+                        "repository",
+                        "commit",
+                        "path"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "integrity": {
+                      "type": "object",
+                      "properties": {
+                        "algorithm": {
+                          "const": "sha256"
+                        },
+                        "digest": {
+                          "type": "string",
+                          "pattern": "^[0-9a-f]{64}$(?![\\s\\S])"
+                        }
+                      },
+                      "required": [
+                        "algorithm",
+                        "digest"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "source",
+                    "integrity"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "kind",
+                "principalId",
+                "identityRef"
+              ],
+              "additionalProperties": false
+            },
+            "minItems": 0,
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "allowed",
+          "remainingDepth",
+          "allowedSubjects"
+        ],
+        "additionalProperties": false
+      },
+      "issuedAt": {
+        "type": "string",
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$(?![\\s\\S])"
+      },
+      "validFrom": {
+        "type": "string",
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$(?![\\s\\S])"
+      },
+      "expiresAt": {
+        "type": "string",
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$(?![\\s\\S])"
+      }
+    },
+    "required": [
+      "schemaVersion",
+      "authorizationId",
+      "authoritySource",
+      "authorizedBy",
+      "authorizedSubject",
+      "approvalEvidenceRef",
+      "projectScope",
+      "taskScope",
+      "operationScope",
+      "artifactIdentity",
+      "policyRef",
+      "permissions",
+      "constraints",
+      "delegationPolicy",
+      "issuedAt",
+      "validFrom",
+      "expiresAt"
+    ],
+    "additionalProperties": false
+  }
+}
