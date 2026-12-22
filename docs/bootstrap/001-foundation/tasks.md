@@ -1,6 +1,6 @@
 # Generated task review view
 
-Change: `chg-0bc4519c-198d-4cc9-b12d-fc49db98dbe5` · Revision 10
+Change: `chg-0bc4519c-198d-4cc9-b12d-fc49db98dbe5` · Revision 11
 
 > Derived from tasks.json. This view is not approval or execution authority; readiness is derived from validated scope, policy, approved refs and prerequisite evidence.
 
