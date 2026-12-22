@@ -53,3 +53,6 @@ test("offline toolchain spike and Git timeout regression", { skip: process.platf
   assert.equal(result.status, 0, result.stderr);
   assert.equal(result.error, undefined, result.error?.message);
 });
+
+// PC-01: the existing trusted contract entry discovers offline declaration cases.
+import "../capabilities/capability-binding.test.ts";
