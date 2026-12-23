@@ -5,11 +5,12 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { installSkills } from "../../packages/core/src/skill-installer.ts";
+import { installAgents, installSkills } from "../../packages/core/src/skill-installer.ts";
 
 const source = "examples/codex-handoff/.codex/agents";
 const legacyAgents = ["agent01", "agent02", "agent03", "agent04"];
-const agents = [...legacyAgents, "agent05"];
+const bellAgents = [...legacyAgents, "agent05"];
+const agents = [...bellAgents, "agent06"];
 const manifestName = ".grimoire-manifest.json";
 const hash = (value: Buffer) => createHash("sha256").update(value).digest("hex");
 
@@ -30,9 +31,9 @@ function fixture(t: { after(callback: () => void): void }) {
   return { repo, target, manifest, run };
 }
 
-function seedLegacy(target: string) {
+function seedLegacy(target: string, roster = legacyAgents) {
   mkdirSync(target, { recursive: true });
-  const skills = legacyAgents.map(name => {
+  const skills = roster.map(name => {
     const file = name + ".toml";
     const bytes = readFileSync(join(source, file));
     writeFileSync(join(target, file), bytes);
@@ -47,7 +48,7 @@ function snapshot(target: string): Array<[string, Buffer]> {
   return readdirSync(target).sort().map(name => [name, readFileSync(join(target, name))]);
 }
 
-test("grim-install-agents previews, preserves local profiles, and installs exactly five bundled profiles", t => {
+test("grim-install-agents previews, preserves local profiles, and installs exactly six bundled profiles", t => {
   const { target, manifest, run } = fixture(t);
   assert.deepEqual(readdirSync(source).filter(name => /^agent\d+\.toml$/.test(name)).sort(), agents.map(name => name + ".toml"));
   const preview = run("--dry-run");
@@ -77,7 +78,7 @@ test("grim-install-agents previews, preserves local profiles, and installs exact
   const bell = readFileSync(join(target, "agent05.toml"), "utf8");
   assert.match(bell, /Bell/);
   assert.match(bell, /grim-clarify/);
-  assert.equal(existsSync(join(target, "agent06.toml")), false);
+  assert.equal(existsSync(join(target, "agent07.toml")), false);
   assert.deepEqual(JSON.parse(readFileSync(manifest, "utf8")).skills,
     agents.map(name => ({ name: name + ".toml", sha256: hash(readFileSync(join(source, name + ".toml"))) })));
   const before = snapshot(target);
@@ -91,13 +92,13 @@ test("grim-install-agents previews, preserves local profiles, and installs exact
 test("grim-install-agents upgrades the old four-profile manifest without changing existing profiles or unrelated files", t => {
   const { target, manifest, run } = fixture(t);
   seedLegacy(target);
-  writeFileSync(join(target, "agent06.toml"), "unrelated consumer profile");
+  writeFileSync(join(target, "agent07.toml"), "unrelated consumer profile");
   writeFileSync(join(target, "custom.toml"), "another consumer profile");
   const before = snapshot(target);
   const preview = run("--dry-run");
   assert.equal(preview.status, 0);
   assert.deepEqual(preview.output.data.actions.filter((item: { action: string }) => item.action !== "unchanged")
-    .map((item: { name: string }) => item.name), ["agent05.toml", manifestName]);
+    .map((item: { name: string }) => item.name), ["agent05.toml", "agent06.toml", manifestName]);
   assert.deepEqual(snapshot(target), before);
   const result = run();
   assert.equal(result.status, 0);
@@ -163,4 +164,112 @@ test("agent roster upgrade rolls back the new profile if manifest writing fails"
   assert.equal(result.data.state, "blocked");
   assert.deepEqual(snapshot(target), before);
   assert.equal(existsSync(join(target, "agent05.toml")), false);
+  assert.equal(existsSync(join(target, "agent06.toml")), false);
+});
+
+test("grim-install-agents upgrades the Bell five-profile manifest by adding only Liebe", t => {
+  const { target, manifest, run } = fixture(t);
+  seedLegacy(target, bellAgents);
+  writeFileSync(join(target, "custom.toml"), "unrelated consumer profile");
+  const before = snapshot(target);
+  const preview = run("--dry-run");
+  assert.equal(preview.status, 0);
+  assert.deepEqual(preview.output.data.actions.filter((item: { action: string }) => item.action !== "unchanged")
+    .map((item: { name: string }) => item.name), ["agent06.toml", manifestName]);
+  assert.deepEqual(snapshot(target), before);
+  assert.equal(run().output.data.state, "installed");
+  for (const [name, bytes] of before) {
+    if (name !== manifestName) assert.deepEqual(readFileSync(join(target, name)), bytes);
+  }
+  assert.deepEqual(readFileSync(join(target, "agent06.toml")), readFileSync(join(source, "agent06.toml")));
+  assert.deepEqual(JSON.parse(readFileSync(manifest, "utf8")).skills,
+    agents.map(name => ({ name: name + ".toml", sha256: hash(readFileSync(join(source, name + ".toml"))) })));
+  const installed = snapshot(target);
+  assert.equal(run().output.data.state, "already-installed");
+  assert.deepEqual(snapshot(target), installed);
+});
+
+test("grim-install-agents refuses unowned or locally edited Liebe without altering the existing roster", t => {
+  const { target, run } = fixture(t);
+  seedLegacy(target, bellAgents);
+  const liebe = join(target, "agent06.toml");
+  writeFileSync(liebe, "unowned Liebe");
+  const before = snapshot(target);
+  for (const args of [[], ["--dry-run"]]) {
+    const result = run(...args);
+    assert.equal(result.status, 3);
+    assert.equal(result.output.diagnostics[0].code, "AGENT_COLLISION");
+    assert.deepEqual(snapshot(target), before);
+  }
+  rmSync(liebe);
+  assert.equal(run().output.data.state, "installed");
+  writeFileSync(liebe, "locally edited Liebe");
+  const edited = snapshot(target);
+  const result = run();
+  assert.equal(result.status, 3);
+  assert.equal(result.output.diagnostics[0].code, "AGENT_LOCAL_EDIT");
+  assert.deepEqual(snapshot(target), edited);
+});
+
+test("grim-install-agents refuses a symlinked Liebe destination", { skip: process.platform === "win32" }, t => {
+  const { repo, target, manifest, run } = fixture(t);
+  seedLegacy(target, bellAgents);
+  const outside = join(repo, "outside.toml");
+  writeFileSync(outside, "consumer content");
+  symlinkSync(outside, join(target, "agent06.toml"));
+  const before = readFileSync(manifest);
+  const result = run();
+  assert.equal(result.status, 3);
+  assert.equal(result.output.diagnostics[0].code, "AGENT_COLLISION");
+  assert.deepEqual(readFileSync(manifest), before);
+  assert.equal(readFileSync(outside, "utf8"), "consumer content");
+});
+
+test("missing Liebe in a bundled source fails before any installation writes", t => {
+  const { repo, target } = fixture(t);
+  const incomplete = join(repo, "incomplete-bundle");
+  mkdirSync(incomplete);
+  for (const name of bellAgents) {
+    writeFileSync(join(incomplete, name + ".toml"), readFileSync(join(source, name + ".toml")));
+  }
+  const result = installAgents(repo, incomplete, "0.1.0-draft");
+  assert.equal(result.ok, false);
+  assert.equal(result.diagnostics[0].code, "AGENT_SOURCE_INVALID");
+  assert.equal(existsSync(target), false);
+});
+
+test("Bell-to-Liebe upgrade rolls back Liebe if manifest writing fails", t => {
+  const { repo, target } = fixture(t);
+  seedLegacy(target, bellAgents);
+  const before = snapshot(target);
+  let attemptedLiebe = false;
+  const result = installSkills(repo, source, "0.1.0-draft", ".codex/agents", false, {
+    atomicWrite(path, bytes, exclusive) {
+      if (path.endsWith(manifestName)) throw new Error("simulated manifest write failure");
+      if (path.endsWith("agent06.toml")) attemptedLiebe = true;
+      writeFileSync(path, bytes, { flag: exclusive ? "wx" : "w" });
+    },
+  }, true);
+  assert.equal(attemptedLiebe, true);
+  assert.equal(result.ok, false);
+  assert.equal(result.data.state, "blocked");
+  assert.deepEqual(snapshot(target), before);
+  assert.equal(existsSync(join(target, "agent06.toml")), false);
+});
+
+test("Liebe profile documents governed skill composition and a non-authorizing Asta handoff", () => {
+  const profile = readFileSync(join(source, "agent06.toml"), "utf8");
+  assert.match(profile, /name = "agent06"/);
+  assert.match(profile, /Liebe/);
+  for (const skill of ["grim-explore", "grim-clarify", "grim-specify", "grim-design", "grim-plan", "grim-tasks", "grim-review"]) {
+    assert.match(profile, new RegExp(skill));
+    assert.ok(existsSync(join("skills", skill, "SKILL.md")));
+  }
+  assert.match(profile, /explicit human authorization/i);
+  assert.match(profile, /canonical tasks\.json/);
+  assert.match(profile, /registered check IDs/);
+  assert.match(profile, /approval digest/);
+  assert.match(profile, /Asta.*preflight/i);
+  assert.match(profile, /do not autonomously install/i);
+  assert.match(profile, /does not grant execution authority/i);
 });
