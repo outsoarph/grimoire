@@ -78,6 +78,7 @@ dispatcher or implementation agent.
 | Readiness work | Existing skills |
 | --- | --- |
 | Repository evidence and unknowns | `$grim-explore` |
+| Missing proposal/change identity prerequisites | `$grim-propose` (trusted identity registration remains separate) |
 | Outstanding material decisions | `$grim-clarify` (Bell's clarification role remains available via the human) |
 | Requirement or design gaps | `$grim-specify`, `$grim-design` |
 | Plan and canonical task graph | `$grim-plan`, `$grim-tasks` |
@@ -93,17 +94,20 @@ including any required fallback authority. A draft remains a draft; decisions
 and artifact writes need appropriate explicit human authorization. Do not
 register or execute checks as part of this planning handoff.
 
-A human can request Liebe after Asta reports a preflight failure (illustrative
-host prompt):
+A human can request Liebe before implementation or after a preflight failure
+(illustrative host prompt):
 
 ```text
-Use agent06 (Liebe) to help resolve Asta's reported preflight blockers.
-Here are the exact repository/change references and Asta's report: <paste>.
+Use agent06 (Liebe) to prepare the complete change for Asta.
+Here are the exact repository/change references and any preflight report: <paste>.
 Identify unresolved decisions, missing inventory, canonical tasks, registered
 check IDs and authorization. Select only trusted available planning skills.
-Prepare a draft dependency-ordered recovery plan and task handoff.
+Align change.json and the complete canonical tasks.json with the reviewed
+specification, design, plan, dependency graph and registered checks.
+Prepare a full-graph readiness handoff for --eligible mode if supported.
 Do not implement, install skills or run checks. Ask for material decisions
 and separately authorized planning-artifact writes when necessary.
+End with a copy-ready next-step incantation or owner action, not automatic dispatch.
 ```
 
 An illustrative blocked case is a revised plan with proposed tasks but no
@@ -116,13 +120,53 @@ already ratified decisions and valid prior work.
 
 The returned handoff includes the exact repository, change/revision, pinned
 base and verified approval digest (if available), requirement and acceptance
-references, canonical task and proposed selector, dependencies, allowed
-paths, registered check IDs, decision/inventory/verification status, approval
+references, exact full task graph and proposed selector, eligibility and
+dependencies, allowed paths, registered check IDs, decision/inventory/verification status, approval
 and execution bounds, skill provenance and evidence, blockers and owner
 actions. Mark unknowns and stale or missing controls explicitly. Continue only
 through the human: clarify via Bell when useful, review planning with Yuno,
 and give Asta a handoff only for independent `grim-implement` preflight.
 Noelle and Yami retain their verification and review roles.
+
+### Human-mediated incantation and handoff
+
+Liebe returns a next-step prompt or owner action with every readiness report:
+
+| Status | Next step |
+| --- | --- |
+| BLOCKED | Copy-ready Bell clarification or Yuno planning prompt when relevant; otherwise the exact owner action to resolve a missing control. |
+| AWAITING-AUTHORIZATION | Request review/authorization of the exact validated graph, revision, digest and task-specific bounds; no runnable implementation incantation. |
+| READY-FOR-PREFLIGHT | Copy-ready Asta incantation and exact handoff when the chosen selector, agent/host compatibility and authority are evidenced. |
+
+For an authorized, compatible full-graph handoff, the illustrative prompt is:
+
+```text
+Use agent02 (Asta) with $grim-implement --change <verified-change-id> --eligible.
+Here is Liebe's validated graph, exact revision, digest, pinned base,
+registered checks, eligible tasks, blockers and execution bounds: <paste>.
+Revalidate all required controls before writing. Process eligible tasks
+serially; re-evaluate dependencies and fresh task-specific authority each
+time. Stop at unmet gates or limits. Do not infer approval from this prompt.
+```
+
+Liebe must replace placeholders with verified references; use a friendly
+change alias only if its mapping is trusted. If a selector is unsupported by
+the agent or host, report the mismatch and request an authorized remedy.
+Asta supports both explicitly authorized single-task and eligible-task
+selectors. If an older installed profile or host cannot support the requested
+mode, report the incompatibility; do not bypass it by changing the invocation
+route. Do not silently switch selectors, promise that every graph task is
+eligible, or autonomously summon another agent. This is a human-mediated
+prompt contract, not a new execution mechanism.
+
+In eligible-task mode, Asta independently validates the canonical graph and
+all preflight controls, selects the lexically smallest in-scope pending task
+with satisfied prerequisites, and processes tasks serially with fresh
+task-specific authority. Recompute after each handoff, exclude attempted IDs
+and stop at unsatisfied gates, failed checks, drift or exhausted bounds.
+Asta's own report cannot satisfy independent acceptance. The existing
+grim-implement skill remains authoritative for execution and evidence;
+this profile change does not enable resume or activate a runtime.
 
 This profile is a supervised set of instructions, not enforcement or proof of
 live multi-skill composition. The installer regression exercises disposable
@@ -141,7 +185,7 @@ Give Asta the change ID, task ID, pinned base, acceptance criteria, allowed
 paths, and verification checks. List any missing prerequisites.
 ```
 
-Once the task is approved and the isolated session is ready, ask Codex to use Asta:
+Once the task is approved and the isolated session is ready, ask Codex to use Asta in single-task mode:
 
 ```text
 Use agent02 (Asta) with $grim-implement --change <change ID> --task <task ID>.
@@ -149,6 +193,10 @@ Here is Yuno’s handoff: <paste handoff>.
 Validate the task’s approval and execution bounds before changing files.
 Report the result and evidence for each acceptance criterion.
 ```
+
+For an approved full graph, use Liebe's READY-FOR-PREFLIGHT eligible-mode
+incantation above instead. Select exactly one mode; both require independent
+preflight and task-specific authority.
 
 Ask Noelle to verify the exact result from Asta:
 
