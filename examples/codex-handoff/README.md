@@ -1,4 +1,4 @@
-# Yuno → Asta → Noelle → Yami in Codex
+# Yuno → Asta → Noelle → Yami in Codex, with Bell
 
 These opt-in profiles use Grimoire’s existing skills in a supervised session.
 
@@ -8,9 +8,13 @@ These opt-in profiles use Grimoire’s existing skills in a supervised session.
 | Asta (`agent02`) | `$grim-implement` | Exact evaluated change, changed paths, checks, and blockers |
 | Noelle (`agent03`) | `$grim-verify` | Criterion-by-criterion results and evidence tied to the evaluated change |
 | Yami (`agent04`) | `$grim-review` | Findings by severity and a recommendation for human review |
+| Bell (`agent05`, Sylph) | `$grim-clarify` | Evidence-based clarification options, explicitly ratified answers, and remaining blockers |
 
-From the Grimoire source checkout, install the four profiles and the skills
-into your target project.
+From the Grimoire source checkout, install the five profiles and the skills
+into your target project. A Grimoire-owned four-profile installation can be
+safely upgraded without replacing local edits or unrelated consumer files.
+The four-profile entry in the hash-bound foundation command registry is the
+reviewed historical baseline; this example documents the expanded bundle.
 
 ```sh
 node packages/cli/bin/grim-install-agents.ts --repo /path/to/project
@@ -21,6 +25,30 @@ The profiles are installed to `.codex/agents`. Use `--dry-run` to preview the
 install. Existing unowned profiles and local edits block writes. Start a new
 trusted Codex session in the target project after installing.
 [Getting started](../../docs/getting-started.md)
+
+## Bell: supervised clarification foundation
+
+Bell is a manually selected clarification profile, not an implementation
+agent. In a trusted Codex host that supports profile selection, a human can
+request Bell for unresolved questions (illustrative host prompt):
+
+```text
+Use agent05 (Bell — Sylph) with the project's trusted $grim-clarify skill.
+Review the identified questions.md and relevant approved source evidence.
+Present decision options, trade-offs, a recommendation, and the complete
+proposed owner answer. Wait for explicit human ratification.
+Return the decision and remaining blockers for Yuno's review.
+```
+
+If the host does not support the selection or interactive controls, report
+the limitation and use an equivalent explicit text interaction where
+supported. Ratification does not authorize repository writes or
+implementation. Preserve question IDs, prior decisions and evidence; only
+persist an answer with separate modification authorization. Return unresolved
+material questions as blockers. This foundation does not add an automated
+Yuno-to-Bell handoff, a new skill or command, or any runtime adapter capability.
+Host recognition, invocation and supervised workflow acceptance still require
+separately authorized verification.
 
 ## Run the handoff
 
