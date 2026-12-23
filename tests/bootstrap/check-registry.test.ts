@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { CHECKS, getCheck } from "../../scripts/bootstrap/check-registry.ts";
+// Reuse the reviewed unit entry point without changing the hash-bound registry.
+import "../skills/agent-installer.test.ts";
 
 const cli = fileURLToPath(new URL("../../scripts/bootstrap/grim-check.ts", import.meta.url));
 test("registry resolves only fixed approved IDs and bounded argv", () => {
@@ -15,6 +17,10 @@ test("registry resolves only fixed approved IDs and bounded argv", () => {
   });
   const unit = getCheck("unit");
   assert.equal(unit?.state === "executable" && unit.steps.some(step => step.argv.includes("tests/skills/skill-installer.test.ts")), true);
+  const bootstrap = getCheck("bootstrap-ci");
+  for (const check of [unit, bootstrap]) {
+    assert.equal(check?.state === "executable" && check.steps.some(step => step.argv.includes("tests/bootstrap/check-registry.test.ts")), true);
+  }
   for (const id of ["__proto__", "constructor", "curl", "unit;echo injected"]) {
     assert.equal(getCheck(id), undefined);
   }
