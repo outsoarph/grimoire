@@ -66,7 +66,7 @@ class SkillInstallError extends Error {
 }
 
 const SKILL_NAME = /^grim-[a-z0-9]+(?:-[a-z0-9]+)*$/;
-const AGENT_FILE = /^agent0[1-5]\.toml$/;
+const AGENT_FILE = /^agent0[1-6]\.toml$/;
 const SHA256 = /^[a-f0-9]{64}$/;
 const DEFAULT_TARGET = ".agents/skills";
 const MANIFEST_FILE = ".grimoire-manifest.json";
@@ -133,8 +133,8 @@ function readSources(sourceRoot: string, profiles: boolean): SkillSource[] {
   } catch {
     fail("SKILL_SOURCE_UNAVAILABLE", "The bundled Grimoire skill templates could not be read.");
   }
-  if (profiles && names.length !== 5) {
-    fail("SKILL_SOURCE_INVALID", "The package must contain all five bundled Codex profiles.");
+  if (profiles && names.length !== 6) {
+    fail("SKILL_SOURCE_INVALID", "The package must contain all six bundled Codex profiles.");
   }
   if (names.length === 0) fail("SKILL_SOURCE_INVALID", "No grim-prefixed skill templates were found in the package.");
 

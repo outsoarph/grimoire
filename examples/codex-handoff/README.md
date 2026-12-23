@@ -1,4 +1,4 @@
-# Yuno → Asta → Noelle → Yami in Codex, with Bell
+# Yuno → Asta → Noelle → Yami in Codex, with Bell and Liebe
 
 These opt-in profiles use Grimoire’s existing skills in a supervised session.
 
@@ -9,10 +9,13 @@ These opt-in profiles use Grimoire’s existing skills in a supervised session.
 | Noelle (`agent03`) | `$grim-verify` | Criterion-by-criterion results and evidence tied to the evaluated change |
 | Yami (`agent04`) | `$grim-review` | Findings by severity and a recommendation for human review |
 | Bell (`agent05`, Sylph) | `$grim-clarify` | Evidence-based clarification options, explicitly ratified answers, and remaining blockers |
+| Liebe (`agent06`) | Selected trusted planning and readiness skills | Evidence, draft plan/task handoff, authority gaps and recovery steps for the human and Asta |
 
-From the Grimoire source checkout, install the five profiles and the skills
-into your target project. A Grimoire-owned four-profile installation can be
-safely upgraded without replacing local edits or unrelated consumer files.
+From the Grimoire source checkout, install the six profiles and the skills
+into your target project. Grimoire-owned four- or five-profile installations
+can be safely upgraded without replacing local edits or unrelated consumer
+files. A pre-existing unowned `agent06.toml` blocks the upgrade; reconcile
+it explicitly before retrying.
 The four-profile entry in the hash-bound foundation command registry is the
 reviewed historical baseline; this example documents the expanded bundle.
 
@@ -49,6 +52,84 @@ material questions as blockers. This foundation does not add an automated
 Yuno-to-Bell handoff, a new skill or command, or any runtime adapter capability.
 Host recognition, invocation and supervised workflow acceptance still require
 separately authorized verification.
+
+## Liebe: supervised multi-skill readiness foundation
+
+**LIEBE-PR01 — Option C: Governed Dynamic Skill Acquisition and Composition**
+(owner-ratified).
+
+Liebe shall operate as a multi-skilled, adaptive planning and execution-readiness
+agent capable of discovering, acquiring, selecting and composing approved skills
+according to the current objective, repository context and reported blockers.
+
+Liebe shall assist humans in resolving material decisions and assist Asta in
+satisfying execution prerequisites without bypassing governance, assuming
+approval, or expanding execution authority.
+
+Skill acquisition shall be governed, versioned, traceable and independently
+distinguishable from skill invocation and execution authorization.
+
+LIEBE-M01 implements only the opt-in profile and its safe bundled installation.
+Within a supervised host, Liebe may select and compose
+multiple trusted available skills according to the blockers and independently
+authorized scope; it is not a skill installer, capability resolver, runtime
+dispatcher or implementation agent.
+
+| Readiness work | Existing skills |
+| --- | --- |
+| Repository evidence and unknowns | `$grim-explore` |
+| Outstanding material decisions | `$grim-clarify` (Bell's clarification role remains available via the human) |
+| Requirement or design gaps | `$grim-specify`, `$grim-design` |
+| Plan and canonical task graph | `$grim-plan`, `$grim-tasks` |
+| Preliminary artifact/readiness review | `$grim-review` |
+
+Select only the relevant skills in prerequisite order. Verify trusted
+provenance, version or digest, availability, compatibility and authorization;
+record selections, skips, evidence and missing capabilities. A missing or
+unapproved skill is a blocker or acquisition proposal, not permission to fetch,
+install, upgrade or invoke a dependency. This increment does not activate
+upstream bindings; use the native skill method only when policy permits it,
+including any required fallback authority. A draft remains a draft; decisions
+and artifact writes need appropriate explicit human authorization. Do not
+register or execute checks as part of this planning handoff.
+
+A human can request Liebe after Asta reports a preflight failure (illustrative
+host prompt):
+
+```text
+Use agent06 (Liebe) to help resolve Asta's reported preflight blockers.
+Here are the exact repository/change references and Asta's report: <paste>.
+Identify unresolved decisions, missing inventory, canonical tasks, registered
+check IDs and authorization. Select only trusted available planning skills.
+Prepare a draft dependency-ordered recovery plan and task handoff.
+Do not implement, install skills or run checks. Ask for material decisions
+and separately authorized planning-artifact writes when necessary.
+```
+
+An illustrative blocked case is a revised plan with proposed tasks but no
+canonical task graph, task selector, registered checks or matching approval.
+Liebe first identifies which unresolved decisions and inventory gaps block
+requirements and planning. It then prepares scope-linked task candidates and
+maps acceptance to evidence, using registered checks only, and reports missing
+authority. Reviewable drafts are not readiness evidence or approval. Preserve
+already ratified decisions and valid prior work.
+
+The returned handoff includes the exact repository, change/revision, pinned
+base and verified approval digest (if available), requirement and acceptance
+references, canonical task and proposed selector, dependencies, allowed
+paths, registered check IDs, decision/inventory/verification status, approval
+and execution bounds, skill provenance and evidence, blockers and owner
+actions. Mark unknowns and stale or missing controls explicitly. Continue only
+through the human: clarify via Bell when useful, review planning with Yuno,
+and give Asta a handoff only for independent `grim-implement` preflight.
+Noelle and Yami retain their verification and review roles.
+
+This profile is a supervised set of instructions, not enforcement or proof of
+live multi-skill composition. The installer regression exercises disposable
+fixtures only; actual host recognition and invocation, acquisition of new
+capabilities, and real end-to-end recovery need separate authorization and
+verification. Native host support for profile/skill selection is not assumed.
+If absent, report the limitation; do not silently substitute a runtime.
 
 ## Run the handoff
 
