@@ -273,3 +273,24 @@ test("Liebe profile documents governed skill composition and a non-authorizing A
   assert.match(profile, /do not autonomously install/i);
   assert.match(profile, /does not grant execution authority/i);
 });
+
+test("Liebe specifies whole-change task graph preparation and gated human-mediated incantations", () => {
+  const profile = readFileSync(join(source, "agent06.toml"), "utf8");
+  assert.match(profile, /grim-propose/);
+  assert.match(profile, /complete canonical tasks\.json/);
+  for (const field of ["changeId", "revision", "requirementIds", "dependsOn", "writePaths", "risk", "checks", "acceptance"]) {
+    assert.match(profile, new RegExp("\\b" + field + "\\b"));
+  }
+  assert.match(profile, /change\.json/);
+  assert.match(profile, /acyclic/i);
+  assert.match(profile, /READY-FOR-PREFLIGHT/);
+  assert.match(profile, /AWAITING-AUTHORIZATION/);
+  assert.match(profile, /BLOCKED/);
+  assert.match(profile, /copy-ready/i);
+  assert.match(profile, /agent05 \(Bell\)/);
+  assert.match(profile, /agent02 \(Asta\)/);
+  assert.match(profile, /grim-implement --change .* --eligible/);
+  assert.match(profile, /do not emit a runnable Asta incantation/i);
+  assert.match(profile, /do not autonomously summon/i);
+  assert.match(profile, /task-specific authority/i);
+});
