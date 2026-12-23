@@ -152,12 +152,21 @@ time. Stop at unmet gates or limits. Do not infer approval from this prompt.
 Liebe must replace placeholders with verified references; use a friendly
 change alias only if its mapping is trusted. If a selector is unsupported by
 the agent or host, report the mismatch and request an authorized remedy.
-The current bundled Asta profile is single-task-only; Liebe must report
-that restriction as an incompatibility for --eligible until a separately
-authorized profile update supports it. Do not bypass it by changing the
-invocation route. Do not silently switch selectors, promise that every graph
-task is eligible, or autonomously summon another agent. This is a human-mediated prompt
-contract, not a new execution mechanism.
+Asta supports both explicitly authorized single-task and eligible-task
+selectors. If an older installed profile or host cannot support the requested
+mode, report the incompatibility; do not bypass it by changing the invocation
+route. Do not silently switch selectors, promise that every graph task is
+eligible, or autonomously summon another agent. This is a human-mediated
+prompt contract, not a new execution mechanism.
+
+In eligible-task mode, Asta independently validates the canonical graph and
+all preflight controls, selects the lexically smallest in-scope pending task
+with satisfied prerequisites, and processes tasks serially with fresh
+task-specific authority. Recompute after each handoff, exclude attempted IDs
+and stop at unsatisfied gates, failed checks, drift or exhausted bounds.
+Asta's own report cannot satisfy independent acceptance. The existing
+grim-implement skill remains authoritative for execution and evidence;
+this profile change does not enable resume or activate a runtime.
 
 This profile is a supervised set of instructions, not enforcement or proof of
 live multi-skill composition. The installer regression exercises disposable
@@ -176,7 +185,7 @@ Give Asta the change ID, task ID, pinned base, acceptance criteria, allowed
 paths, and verification checks. List any missing prerequisites.
 ```
 
-Once the task is approved and the isolated session is ready, ask Codex to use Asta:
+Once the task is approved and the isolated session is ready, ask Codex to use Asta in single-task mode:
 
 ```text
 Use agent02 (Asta) with $grim-implement --change <change ID> --task <task ID>.
@@ -184,6 +193,10 @@ Here is Yuno’s handoff: <paste handoff>.
 Validate the task’s approval and execution bounds before changing files.
 Report the result and evidence for each acceptance criterion.
 ```
+
+For an approved full graph, use Liebe's READY-FOR-PREFLIGHT eligible-mode
+incantation above instead. Select exactly one mode; both require independent
+preflight and task-specific authority.
 
 Ask Noelle to verify the exact result from Asta:
 

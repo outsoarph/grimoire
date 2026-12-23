@@ -294,3 +294,30 @@ test("Liebe specifies whole-change task graph preparation and gated human-mediat
   assert.match(profile, /do not autonomously summon/i);
   assert.match(profile, /task-specific authority/i);
 });
+
+test("Asta supports explicitly authorized single-task and eligible selectors without weakening preflight", () => {
+  const profile = readFileSync(join(source, "agent02.toml"), "utf8");
+  assert.match(profile, /name = "agent02"/);
+  assert.match(profile, /Liebe/);
+  assert.match(profile, /exactly one --change/);
+  assert.match(profile, /--task/);
+  assert.match(profile, /--eligible/);
+  assert.match(profile, /canonical tasks\.json/);
+  assert.match(profile, /approval digest/);
+  assert.match(profile, /pinned base/);
+  assert.match(profile, /workspace isolation/);
+  assert.match(profile, /fresh task-specific authority/);
+  assert.match(profile, /lexically smallest/);
+  assert.match(profile, /serially/);
+  assert.match(profile, /exclude already attempted IDs/);
+  assert.match(profile, /independent\s+acceptance gate/);
+  assert.match(profile, /stop at a phase gate/i);
+  assert.match(profile, /never infer authorization/i);
+  assert.match(profile, /before each effect/i);
+  assert.match(profile, /Noelle/);
+  assert.match(profile, /do not dispatch a runtime/i);
+  assert.doesNotMatch(profile, /for approved work, in single-task mode/);
+  const documentation = readFileSync("examples/codex-handoff/README.md", "utf8");
+  assert.match(documentation, /Asta supports both/);
+  assert.doesNotMatch(documentation, /current bundled Asta profile is single-task-only/);
+});
